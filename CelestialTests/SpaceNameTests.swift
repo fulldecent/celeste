@@ -51,7 +51,7 @@ final class SpaceNameTests: XCTestCase {
     XCTAssertEqual(spaceNameCommit(edited: "  ", original: "Desktop 1"), .clear)
   }
 
-  func testEditableSpaceIsTheCurrentCellOnADoubleClick() {
+  func testADoubleClickEditsAnyNamedSpace() {
     let current = DeskPicture(
       displayUUID: "D",
       name: "Built-in",
@@ -66,8 +66,8 @@ final class SpaceNameTests: XCTestCase {
     var unnamed = current
     unnamed.spaceUUID = ""
     XCTAssertEqual(editableSpaceUUID(clickCount: 2, picture: current), "SPACE-1")
+    XCTAssertEqual(editableSpaceUUID(clickCount: 2, picture: other), "SPACE-1")
     XCTAssertNil(editableSpaceUUID(clickCount: 1, picture: current))
-    XCTAssertNil(editableSpaceUUID(clickCount: 2, picture: other))
     XCTAssertNil(editableSpaceUUID(clickCount: 2, picture: unnamed))
   }
 
@@ -97,10 +97,23 @@ final class SpaceNameTests: XCTestCase {
     XCTAssertLessThan(editor.frame.midY, view.bounds.midY)
   }
 
-  func testDoubleClickOnAnotherSpaceDoesNotEdit() throws {
+  func testDoubleClickOnAnotherSpaceEditsAndDoesNotSwitch() throws {
     let panel = makePanel(current: false)
-    try sendDoubleClick(to: panel.thumbnailView, in: panel)
-    XCTAssertTrue(editableFields(in: panel.thumbnailView).isEmpty)
+    let view = panel.thumbnailView
+    var switched = false
+    view.onSwitchSpace = { _, _ in switched = true }
+    view.queueSpaceSwitch(displayUUID: "D", spaceUUID: "SPACE-1")
+    try sendDoubleClick(to: view, in: panel)
+    let field = try XCTUnwrap(editableFields(in: view).first)
+    XCTAssertEqual(field.stringValue, "Built-in · Desktop 1")
+    let stayed = expectation(description: "the queued switch does not run")
+    stayed.isInverted = true
+    view.onSwitchSpace = { _, _ in
+      switched = true
+      stayed.fulfill()
+    }
+    wait(for: [stayed], timeout: NSEvent.doubleClickInterval + 0.2)
+    XCTAssertFalse(switched)
   }
 
   func testReturnKeepsANewNameAndEscapeDropsIt() throws {

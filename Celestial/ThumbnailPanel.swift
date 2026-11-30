@@ -204,10 +204,11 @@ func emptySpaceTooltip(hasImage: Bool) -> String? {
   return "Switch to this Space to get the first screenshot"
 }
 
-/// The Space whose caption a double-click can edit. Any other click keeps
-/// the switch gesture.
+/// The Space whose caption a double-click can edit. The Space does not have
+/// to be the current one. A single click is the switch, and it waits so this
+/// gesture can cancel it.
 func editableSpaceUUID(clickCount: Int, picture: DeskPicture) -> String? {
-  guard clickCount >= 2, picture.isCurrent, let uuid = picture.spaceUUID, !uuid.isEmpty else {
+  guard clickCount >= 2, let uuid = picture.spaceUUID, !uuid.isEmpty else {
     return nil
   }
   return uuid
@@ -233,6 +234,8 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
   var onAllowScreenRecording: (() -> Void)?
   var onAllowControl: (() -> Void)?
   var onSkipControl: (() -> Void)?
+  /// Set by tests. The running app switches Spaces directly.
+  var onSwitchSpace: ((_ displayUUID: String, _ spaceUUID: String) -> Void)?
   var labelPointSize: CGFloat = LabelSize.small.pointSize {
     didSet { needsDisplay = true }
   }
@@ -252,6 +255,7 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
   private var editingUUID: String?
   private var editingOriginal = ""
   private var pendingEditUUID: String?
+  private var pendingSwitch: DispatchWorkItem?
   private var endingNameEdit = false
   private var discardNameEdit = false
   private var acceptNameEditEnd = false
@@ -312,9 +316,9 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
     }
   }
 
-  /// A short press switches to the Space under the pointer. A drag still
-  /// moves the window. A double-click on the current Space edits its name.
-  /// The panel does not activate, so the menu bar stays.
+  /// A short press switches to the Space under the pointer, after a wait that
+  /// tells a double-click apart from a single click. A drag still moves the
+  /// window. A double-click renames that Space and does not switch to it.
   override func mouseDown(with event: NSEvent) {
     if nameEditor != nil {
       finishNameEdit(commit: true)
@@ -323,6 +327,7 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
     let startInWindow = event.locationInWindow
     let start = convert(startInWindow, from: nil)
     if event.clickCount >= 2 {
+      cancelPendingSwitch()
       pendingEditUUID = nil
       if permissionSetup == nil,
         let index = pictureIndex(at: start, pictures: pictures, viewSize: bounds.size)
@@ -364,19 +369,38 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
       return
     }
     let picture = pictures[index]
-    guard let spaceUUID = picture.spaceUUID else { return }
-    // The Space already showing has nothing to switch to. Skipping the
-    // call keeps a double-click from asking for Accessibility first.
-    guard !picture.isCurrent else { return }
-    SpaceSwitch.activate(displayUUID: picture.displayUUID, spaceUUID: spaceUUID)
+    guard let spaceUUID = picture.spaceUUID, !spaceUUID.isEmpty, !picture.isCurrent else {
+      return
+    }
+    queueSpaceSwitch(displayUUID: picture.displayUUID, spaceUUID: spaceUUID)
+  }
+
+  /// Waits out the system's double-click interval. A second click cancels this.
+  func queueSpaceSwitch(displayUUID: String, spaceUUID: String) {
+    cancelPendingSwitch()
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.pendingSwitch = nil
+      if let onSwitchSpace = self.onSwitchSpace {
+        onSwitchSpace(displayUUID, spaceUUID)
+      } else {
+        SpaceSwitch.activate(displayUUID: displayUUID, spaceUUID: spaceUUID)
+      }
+    }
+    pendingSwitch = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: work)
+  }
+
+  private func cancelPendingSwitch() {
+    pendingSwitch?.cancel()
+    pendingSwitch = nil
   }
 
   override func mouseUp(with event: NSEvent) {
     guard let uuid = pendingEditUUID else { return }
     pendingEditUUID = nil
     guard permissionSetup == nil,
-      let picture = pictures.first(where: { sameSpaceUUID($0.spaceUUID, uuid) }),
-      picture.isCurrent
+      let picture = pictures.first(where: { sameSpaceUUID($0.spaceUUID, uuid) })
     else { return }
     beginNameEdit(picture)
   }
