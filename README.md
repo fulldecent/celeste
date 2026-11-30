@@ -38,6 +38,7 @@ The Dock icon's menu has the same choices. The menu bar menus are there when Cel
 - **One Window per Screen.** One window on each display, holding that display's Spaces.
 - **Opacity.** A slider from 20% to 100%. Below 20% the window is still on screen and hard to find.
 - **Float on Top.** On uses `NSWindow.Level.floating`. Off uses `NSWindow.Level.normal`.
+- **Enter Full Screen.** The same command as Window → Enter Full Screen. The thin window does not take the menu bar, so the command is on this menu and the Dock menu as well. It is Exit Full Screen while the window is the full-screen Space.
 - **Label Size.** Small, Medium, or Large, on the right-click menu and the Dock menu. Small is 11 pt. Medium is 16 pt. Large is 22 pt. The name hides when the cell is too short for the size you picked.
 - **Label Color.** White, Black, Gray, or Select Color…, on the same two menus. White is the color the name starts on. A light name sits on a dark pill. A dark name sits on a light pill. Select Color… opens the color panel.
 - **Displays.** On those same menus, and only when more than one display is attached. Each display is its own check item. Unchecking a display drops it from the window. The last display that is still checked stays on.

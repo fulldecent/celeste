@@ -149,6 +149,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       withTitle: "Float on Top", action: #selector(toggleFloat(_:)), keyEquivalent: "")
     float.target = self
     float.state = preferences.floatOnTop ? .on : .off
+    let inFullScreen = coordinator.panelToFillDisplay()?.styleMask.contains(.fullScreen) == true
+    let fullScreen = menu.addItem(
+      withTitle: inFullScreen ? "Exit Full Screen" : "Enter Full Screen",
+      action: #selector(togglePanelFullScreen(_:)),
+      keyEquivalent: ""
+    )
+    fullScreen.target = self
     menu.addItem(.separator())
     let sizeMenu = NSMenu()
     for size in [LabelSize.small, .medium, .large] {

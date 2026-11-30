@@ -115,15 +115,19 @@ final class WindowChromeTests: XCTestCase {
       title: "Celeste",
       frameKey: "test"
     )
+    panel.level = .floating
     panel.beginFullScreenTransition()
     XCTAssertFalse(panel.styleMask.contains(.utilityWindow))
     XCTAssertFalse(panel.styleMask.contains(.nonactivatingPanel))
+    XCTAssertTrue(panel.canBecomeMain)
+    XCTAssertEqual(panel.level, .normal)
     XCTAssertTrue(panel.collectionBehavior.contains(.fullScreenPrimary))
     XCTAssertFalse(panel.collectionBehavior.contains(.canJoinAllSpaces))
     XCTAssertFalse(panel.collectionBehavior.contains(.stationary))
     XCTAssertEqual(boolFlag(panel, "canEnterFullScreenMode"), true)
 
     panel.restoreFloatingChrome()
+    XCTAssertFalse(panel.canBecomeMain)
     XCTAssertTrue(panel.styleMask.contains(.utilityWindow))
     XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
     XCTAssertTrue(panel.collectionBehavior.contains(.canJoinAllSpaces))

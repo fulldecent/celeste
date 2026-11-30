@@ -11,7 +11,8 @@ let floatingPanelBehavior: NSWindow.CollectionBehavior = [
 ]
 
 /// Used only after the utility title bar is removed. That bar is what blocks a full-screen Space.
-let fullScreenPanelBehavior: NSWindow.CollectionBehavior = [.fullScreenPrimary]
+/// `.managed` is required with `.fullScreenPrimary`. Without it the transition starts and then fails.
+let fullScreenPanelBehavior: NSWindow.CollectionBehavior = [.managed, .fullScreenPrimary]
 
 /// Utility panel. `NSWindow.StyleMask.utilityWindow` is the system chrome with
 /// the smaller title bar.
@@ -78,16 +79,30 @@ final class ThumbnailPanel: NSPanel {
   private var acceptsKeyForNameEdit = false
 
   override var canBecomeKey: Bool {
-    if acceptsKeyForNameEdit { return true }
+    if acceptsKeyForNameEdit || !styleMask.contains(.utilityWindow) { return true }
     return super.canBecomeKey
+  }
+
+  /// A panel that cannot become main is refused by `toggleFullScreen`. The
+  /// utility title bar is the resting state, and that state stays out of the
+  /// menu bar. Full screen removes the bar first, and only then is main allowed.
+  override var canBecomeMain: Bool {
+    !styleMask.contains(.utilityWindow)
   }
 
   /// The utility title bar cannot enter a full-screen Space. It comes back
   /// when the Space is left. `canJoinAllSpaces` and `stationary` also have to
-  /// be off, or the window never moves into the new Space.
+  /// be off, or the window never moves into the new Space. A floating level
+  /// is refused the same way, so the level drops before the transition starts.
   func beginFullScreenTransition() {
     styleMask.remove(.utilityWindow)
     styleMask.remove(.nonactivatingPanel)
+    styleMask.insert(.titled)
+    styleMask.insert(.resizable)
+    level = .normal
+    isFloatingPanel = false
+    hidesOnDeactivate = false
+    animationBehavior = .default
     collectionBehavior = fullScreenPanelBehavior
   }
 
@@ -95,12 +110,16 @@ final class ThumbnailPanel: NSPanel {
   func restoreFloatingChrome() {
     styleMask.insert(.utilityWindow)
     styleMask.insert(.nonactivatingPanel)
+    level = .normal
+    animationBehavior = .none
     collectionBehavior = floatingPanelBehavior
   }
 
   override func toggleFullScreen(_ sender: Any?) {
     if !styleMask.contains(.fullScreen) {
       beginFullScreenTransition()
+      NSApp.activate()
+      makeKeyAndOrderFront(nil)
     }
     super.toggleFullScreen(sender)
   }
