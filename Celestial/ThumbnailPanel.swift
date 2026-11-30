@@ -196,7 +196,11 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
   override func accessibilityRole() -> NSAccessibility.Role? { .group }
 
   override func accessibilityChildren() -> [Any]? {
-    guard permissionSetup == nil else { return [] }
+    // Setup cards and the caption editor are real subviews. Replacing
+    // their accessibility children hides those buttons and the text field.
+    if permissionSetup != nil || nameEditor != nil {
+      return super.accessibilityChildren()
+    }
     return displaySlots().map { picture, drawn in
       let element = SpaceCellAccessibilityElement()
       element.setAccessibilityParent(self)
