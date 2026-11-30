@@ -64,13 +64,16 @@
       debugDocumentVersioning = "YES"
       debugServiceExtension = "internal"
       allowLocationSimulation = "YES">
-      <BuildableReference
-         BuildableIdentifier = "primary"
-         BlueprintIdentifier = "CE0000000000000000000002"
-         BuildableName = "Celeste.app"
-         BlueprintName = "Celestial"
-         ReferencedContainer = "container:Celestial.xcodeproj">
-      </BuildableReference>
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "CE0000000000000000000002"
+            BuildableName = "Celeste.app"
+            BlueprintName = "Celestial"
+            ReferencedContainer = "container:Celestial.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
    </LaunchAction>
    <ProfileAction
       buildConfiguration = "Release"
@@ -78,13 +81,16 @@
       savedToolIdentifier = ""
       useCustomWorkingDirectory = "NO"
       debugDocumentVersioning = "YES">
-      <BuildableReference
-         BuildableIdentifier = "primary"
-         BlueprintIdentifier = "CE0000000000000000000002"
-         BuildableName = "Celeste.app"
-         BlueprintName = "Celestial"
-         ReferencedContainer = "container:Celestial.xcodeproj">
-      </BuildableReference>
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "CE0000000000000000000002"
+            BuildableName = "Celeste.app"
+            BlueprintName = "Celestial"
+            ReferencedContainer = "container:Celestial.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
    </ProfileAction>
    <AnalyzeAction
       buildConfiguration = "Debug">

@@ -135,6 +135,12 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     applyChrome()
   }
 
+  func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+    (window as? ThumbnailPanel)?.restoreFloatingChrome()
+    suppressFrameSave = false
+    applyChrome()
+  }
+
   func windowWillClose(_ notification: Notification) {
     guard let panel = notification.object as? ThumbnailPanel else { return }
     if panel.frameKey == Self.permissionKey {

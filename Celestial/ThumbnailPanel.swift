@@ -135,6 +135,16 @@ func editableSpaceUUID(clickCount: Int, picture: DeskPicture) -> String? {
   return uuid
 }
 
+private final class SpaceCellAccessibilityElement: NSAccessibilityElement {
+  var onPress: (() -> Void)?
+
+  override func accessibilityPerformPress() -> Bool {
+    guard let onPress else { return false }
+    onPress()
+    return true
+  }
+}
+
 final class ThumbnailView: NSView, NSTextFieldDelegate {
   var pictures: [DeskPicture] = [] {
     didSet { picturesDidChange() }
@@ -180,6 +190,28 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
   }
 
   override var isOpaque: Bool { true }
+
+  override func isAccessibilityElement() -> Bool { false }
+
+  override func accessibilityRole() -> NSAccessibility.Role? { .group }
+
+  override func accessibilityChildren() -> [Any]? {
+    guard permissionSetup == nil else { return [] }
+    return displaySlots().map { picture, drawn in
+      let element = SpaceCellAccessibilityElement()
+      element.setAccessibilityParent(self)
+      element.setAccessibilityRole(.button)
+      let caption = picture.caption(includingName: includesDisplayName)
+      let label = picture.isCurrent ? "\(caption), current Space" : caption
+      element.setAccessibilityLabel(label)
+      element.setAccessibilityFrameInParentSpace(drawn)
+      element.onPress = {
+        guard let spaceUUID = picture.spaceUUID, !picture.isCurrent else { return }
+        SpaceSwitch.activate(displayUUID: picture.displayUUID, spaceUUID: spaceUUID)
+      }
+      return element
+    }
+  }
 
   /// The first click has to reach this view while another app is active.
   /// The panel does not activate, so the menu bar stays where it was.
@@ -348,6 +380,7 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
   private func picturesDidChange() {
     needsDisplay = true
     installEmptySpaceTooltips()
+    NSAccessibility.post(element: self, notification: .layoutChanged)
     guard let editingUUID else { return }
     if pictures.contains(where: { sameSpaceUUID($0.spaceUUID, editingUUID) }) {
       needsLayout = true
