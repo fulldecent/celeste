@@ -20,23 +20,33 @@ func pictureIndex(at point: CGPoint, pictures: [DeskPicture], viewSize: CGSize) 
 /// aspect ratio, and every display shares one scale so a larger display stays
 /// larger. The column count is whichever count makes those cells largest.
 /// A wide window stays one row. A taller window wraps that row, with the
-/// first Space at the top left. Displays stay in the order they were given,
-/// which is bottom to top.
+/// first Space at the top left. Displays that sit one above another stay
+/// stacked. Displays that sit side by side stay in a row when the window is
+/// wide enough, and otherwise stack so the cells still fit.
 func pictureSlots(for pictures: [DeskPicture], viewSize: CGSize) -> [CGRect] {
   let groups = spaceGroups(in: pictures)
   guard !groups.isEmpty, viewSize.width > 1, viewSize.height > 1 else {
     return Array(repeating: .zero, count: pictures.count)
   }
+  var sideBySide = groupsAreSideBySide(pictures, viewSize: viewSize)
   var spacing = slotSpacing(in: viewSize)
   var columns = columnCounts(
-    for: groups, viewSize: viewSize, padding: spacing.padding, gap: spacing.gap)
+    for: groups, viewSize: viewSize, spacing: spacing, sideBySide: sideBySide)
   var scale = layoutScale(
-    groups: groups, columns: columns, viewSize: viewSize, padding: spacing.padding, gap: spacing.gap
-  )
+    groups: groups, columns: columns, viewSize: viewSize, spacing: spacing, sideBySide: sideBySide)
+  if scale <= 0, sideBySide {
+    sideBySide = false
+    columns = columnCounts(
+      for: groups, viewSize: viewSize, spacing: spacing, sideBySide: false)
+    scale = layoutScale(
+      groups: groups, columns: columns, viewSize: viewSize, spacing: spacing, sideBySide: false)
+  }
   if scale <= 0 {
-    spacing = (padding: 0, gap: 0)
-    columns = columnCounts(for: groups, viewSize: viewSize, padding: 0, gap: 0)
-    scale = layoutScale(groups: groups, columns: columns, viewSize: viewSize, padding: 0, gap: 0)
+    spacing = SlotSpacing(padding: 0, gap: 0, groupGap: 0)
+    columns = columnCounts(
+      for: groups, viewSize: viewSize, spacing: spacing, sideBySide: false)
+    scale = layoutScale(
+      groups: groups, columns: columns, viewSize: viewSize, spacing: spacing, sideBySide: false)
   }
   guard scale > 0 else {
     return Array(repeating: .zero, count: pictures.count)
@@ -47,9 +57,52 @@ func pictureSlots(for pictures: [DeskPicture], viewSize: CGSize) -> [CGRect] {
     columns: columns,
     scale: scale,
     viewSize: viewSize,
-    padding: spacing.padding,
-    gap: spacing.gap
+    spacing: spacing,
+    sideBySide: sideBySide
   )
+}
+
+/// The rule between two monitors. `isVertical` is a side-by-side arrangement.
+struct DisplaySeparator: Equatable {
+  var rect: CGRect
+  var isVertical: Bool
+}
+
+/// One line between each pair of monitors, in the gap the layout left there.
+/// A single monitor has none. The line runs across when one group sits above
+/// the other, and up and down when the groups sit beside each other.
+func displaySeparators(for pictures: [DeskPicture], viewSize: CGSize) -> [DisplaySeparator] {
+  let slots = pictureSlots(for: pictures, viewSize: viewSize)
+  let bounds = displayGroupBounds(pictures: pictures, slots: slots)
+  guard bounds.count > 1 else { return [] }
+  let thickness: CGFloat = 2
+  var lines: [DisplaySeparator] = []
+  for pair in zip(bounds, bounds.dropFirst()) {
+    let lower = pair.0
+    let upper = pair.1
+    let verticalGap = upper.minY - lower.maxY
+    let horizontalGap = upper.minX - lower.maxX
+    if horizontalGap > verticalGap, horizontalGap > 1 {
+      let x = lower.maxX + horizontalGap / 2 - thickness / 2
+      let minY = min(lower.minY, upper.minY)
+      let maxY = max(lower.maxY, upper.maxY)
+      lines.append(
+        DisplaySeparator(
+          rect: CGRect(x: x, y: minY, width: thickness, height: max(0, maxY - minY)),
+          isVertical: true
+        ))
+    } else if verticalGap > 1 {
+      let y = lower.maxY + verticalGap / 2 - thickness / 2
+      let minX = min(lower.minX, upper.minX)
+      let maxX = max(lower.maxX, upper.maxX)
+      lines.append(
+        DisplaySeparator(
+          rect: CGRect(x: minX, y: y, width: max(0, maxX - minX), height: thickness),
+          isVertical: false
+        ))
+    }
+  }
+  return lines
 }
 
 private struct SpaceGroup {
@@ -78,12 +131,38 @@ private func spaceGroups(in pictures: [DeskPicture]) -> [SpaceGroup] {
   return groups
 }
 
+private struct SlotSpacing {
+  var padding: CGFloat
+  var gap: CGFloat
+  var groupGap: CGFloat
+}
+
 /// Ten points of margin on a normal window, less when the window is small.
-/// The gap is a little under that, and at least two points.
-private func slotSpacing(in viewSize: CGSize) -> (padding: CGFloat, gap: CGFloat) {
+/// Cells in one monitor use the small gap. The gap between monitors is wider
+/// so the separator line has a place to sit.
+private func slotSpacing(in viewSize: CGSize) -> SlotSpacing {
   let padding = min(10, viewSize.width * 0.06, viewSize.height * 0.06)
   let gap = min(8, max(2, padding * 0.8))
-  return (padding, gap)
+  let groupGap = min(28, max(14, gap * 3))
+  return SlotSpacing(padding: padding, gap: gap, groupGap: groupGap)
+}
+
+/// Side-by-side displays stay in a row only when the window is wide enough
+/// and their origins differ more across than up. Pictures built without a
+/// screen origin stay stacked.
+private func groupsAreSideBySide(_ pictures: [DeskPicture], viewSize: CGSize) -> Bool {
+  guard viewSize.width >= viewSize.height else { return false }
+  var origins: [CGPoint] = []
+  var seen = Set<String>()
+  for picture in pictures {
+    if seen.insert(picture.displayUUID.lowercased()).inserted {
+      origins.append(picture.displayOrigin)
+    }
+  }
+  guard origins.count > 1 else { return false }
+  let spanX = (origins.map(\.x).max() ?? 0) - (origins.map(\.x).min() ?? 0)
+  let spanY = (origins.map(\.y).max() ?? 0) - (origins.map(\.y).min() ?? 0)
+  return spanX > spanY + 40
 }
 
 /// Largest scale that fits, with each group using as many columns as that
@@ -93,8 +172,8 @@ private func slotSpacing(in viewSize: CGSize) -> (padding: CGFloat, gap: CGFloat
 private func columnCounts(
   for groups: [SpaceGroup],
   viewSize: CGSize,
-  padding: CGFloat,
-  gap: CGFloat
+  spacing: SlotSpacing,
+  sideBySide: Bool
 ) -> [Int] {
   guard !groups.isEmpty else { return [] }
   var low: CGFloat = 0
@@ -103,7 +182,7 @@ private func columnCounts(
   for _ in 0..<28 {
     let mid = (low + high) / 2
     if let columns = columnsFitting(
-      scale: mid, groups: groups, viewSize: viewSize, padding: padding, gap: gap)
+      scale: mid, groups: groups, viewSize: viewSize, spacing: spacing, sideBySide: sideBySide)
     {
       best = columns
       low = mid
@@ -118,56 +197,144 @@ private func columnsFitting(
   scale: CGFloat,
   groups: [SpaceGroup],
   viewSize: CGSize,
-  padding: CGFloat,
-  gap: CGFloat
+  spacing: SlotSpacing,
+  sideBySide: Bool
 ) -> [Int]? {
-  let innerWidth = viewSize.width - padding * 2
-  let innerHeight = viewSize.height - padding * 2
+  let innerWidth = viewSize.width - spacing.padding * 2
+  let innerHeight = viewSize.height - spacing.padding * 2
   guard innerWidth > 1, innerHeight > 1, scale > 0 else { return nil }
+  if sideBySide {
+    return columnsFittingSideBySide(
+      scale: scale, groups: groups, innerWidth: innerWidth, innerHeight: innerHeight,
+      spacing: spacing)
+  }
   var columns: [Int] = []
-  var height = CGFloat(max(0, groups.count - 1)) * gap
+  var height = CGFloat(max(0, groups.count - 1)) * spacing.groupGap
   for group in groups {
-    guard group.cellSize.width > 0, group.cellSize.height > 0 else { return nil }
-    let count = max(group.indices.count, 1)
-    let cellWidth = group.cellSize.width * scale
-    let cellHeight = group.cellSize.height * scale
-    guard cellWidth <= innerWidth else { return nil }
-    let fitted = Int(floor((innerWidth + gap) / (cellWidth + gap)))
-    let columnCount = min(count, max(1, fitted))
-    let rows = Int(ceil(Double(count) / Double(columnCount)))
-    height += CGFloat(rows) * cellHeight + CGFloat(max(0, rows - 1)) * gap
-    columns.append(columnCount)
+    guard
+      let fitted = fittedBlock(
+        group: group, scale: scale, limit: innerWidth, spacing: spacing, limitIsWidth: true)
+    else { return nil }
+    height += fitted.extent
+    columns.append(fitted.columns)
   }
   guard height <= innerHeight + 0.5 else { return nil }
   return columns
+}
+
+private func columnsFittingSideBySide(
+  scale: CGFloat,
+  groups: [SpaceGroup],
+  innerWidth: CGFloat,
+  innerHeight: CGFloat,
+  spacing: SlotSpacing
+) -> [Int]? {
+  var remaining = innerWidth - CGFloat(max(0, groups.count - 1)) * spacing.groupGap
+  var columns: [Int] = []
+  for group in groups {
+    guard
+      let fitted = fittedBlock(
+        group: group, scale: scale, limit: remaining, spacing: spacing, limitIsWidth: true)
+    else { return nil }
+    let rows = Int(ceil(Double(max(group.indices.count, 1)) / Double(fitted.columns)))
+    let cellHeight = group.cellSize.height * scale
+    let blockHeight = CGFloat(rows) * cellHeight + CGFloat(max(0, rows - 1)) * spacing.gap
+    guard blockHeight <= innerHeight + 0.5 else { return nil }
+    remaining -= fitted.used
+    columns.append(fitted.columns)
+  }
+  guard remaining >= -0.5 else { return nil }
+  return columns
+}
+
+/// `used` is the size along the limited axis. `extent` is the size along the other axis.
+private func fittedBlock(
+  group: SpaceGroup,
+  scale: CGFloat,
+  limit: CGFloat,
+  spacing: SlotSpacing,
+  limitIsWidth: Bool
+) -> (columns: Int, used: CGFloat, extent: CGFloat)? {
+  guard group.cellSize.width > 0, group.cellSize.height > 0 else { return nil }
+  let count = max(group.indices.count, 1)
+  let cellWidth = group.cellSize.width * scale
+  let cellHeight = group.cellSize.height * scale
+  guard cellWidth <= limit else { return nil }
+  let fitted = Int(floor((limit + spacing.gap) / (cellWidth + spacing.gap)))
+  let columnCount = min(count, max(1, fitted))
+  let rows = Int(ceil(Double(count) / Double(columnCount)))
+  let used = CGFloat(columnCount) * cellWidth + CGFloat(max(0, columnCount - 1)) * spacing.gap
+  let extent = CGFloat(rows) * cellHeight + CGFloat(max(0, rows - 1)) * spacing.gap
+  guard limitIsWidth else { return (columnCount, used, extent) }
+  return (columnCount, used, extent)
 }
 
 private func layoutScale(
   groups: [SpaceGroup],
   columns: [Int],
   viewSize: CGSize,
-  padding: CGFloat,
-  gap: CGFloat
+  spacing: SlotSpacing,
+  sideBySide: Bool
 ) -> CGFloat {
-  let innerWidth = viewSize.width - padding * 2
-  let innerHeight = viewSize.height - padding * 2
+  let innerWidth = viewSize.width - spacing.padding * 2
+  let innerHeight = viewSize.height - spacing.padding * 2
   guard innerWidth > 1, innerHeight > 1 else { return 0 }
+  if sideBySide {
+    return layoutScaleSideBySide(
+      groups: groups, columns: columns, innerWidth: innerWidth, innerHeight: innerHeight,
+      spacing: spacing)
+  }
   var widthLimit = CGFloat.greatestFiniteMagnitude
-  var heightBudget = innerHeight - CGFloat(max(0, groups.count - 1)) * gap
+  var heightBudget = innerHeight - CGFloat(max(0, groups.count - 1)) * spacing.groupGap
   var heightUnits: CGFloat = 0
   for (group, columnCount) in zip(groups, columns) {
     let columnsInRow = max(columnCount, 1)
     let rows = Int(ceil(Double(group.indices.count) / Double(columnsInRow)))
     guard group.cellSize.width > 0, group.cellSize.height > 0 else { return 0 }
-    let fixedWidth = CGFloat(columnsInRow - 1) * gap
+    let fixedWidth = CGFloat(columnsInRow - 1) * spacing.gap
     guard innerWidth > fixedWidth else { return 0 }
     widthLimit = min(
-      widthLimit, (innerWidth - fixedWidth) / (CGFloat(columnsInRow) * group.cellSize.width))
-    heightBudget -= CGFloat(max(0, rows - 1)) * gap
+      widthLimit,
+      (innerWidth - fixedWidth) / (CGFloat(columnsInRow) * group.cellSize.width))
+    heightBudget -= CGFloat(max(0, rows - 1)) * spacing.gap
     heightUnits += CGFloat(rows) * group.cellSize.height
   }
   guard widthLimit > 0, heightUnits > 0, heightBudget > 0 else { return 0 }
   return min(widthLimit, heightBudget / heightUnits)
+}
+
+private func layoutScaleSideBySide(
+  groups: [SpaceGroup],
+  columns: [Int],
+  innerWidth: CGFloat,
+  innerHeight: CGFloat,
+  spacing: SlotSpacing
+) -> CGFloat {
+  var heightLimit = CGFloat.greatestFiniteMagnitude
+  var widthBudget = innerWidth - CGFloat(max(0, groups.count - 1)) * spacing.groupGap
+  var widthUnits: CGFloat = 0
+  for (group, columnCount) in zip(groups, columns) {
+    let columnsInRow = max(columnCount, 1)
+    let rows = Int(ceil(Double(group.indices.count) / Double(columnsInRow)))
+    guard group.cellSize.width > 0, group.cellSize.height > 0 else { return 0 }
+    let fixedHeight = CGFloat(rows - 1) * spacing.gap
+    guard innerHeight > fixedHeight else { return 0 }
+    heightLimit = min(
+      heightLimit,
+      (innerHeight - fixedHeight) / (CGFloat(rows) * group.cellSize.height))
+    widthBudget -= CGFloat(max(0, columnsInRow - 1)) * spacing.gap
+    widthUnits += CGFloat(columnsInRow) * group.cellSize.width
+  }
+  guard heightLimit > 0, widthUnits > 0, widthBudget > 0 else { return 0 }
+  return min(heightLimit, widthBudget / widthUnits)
+}
+
+private struct PlacedBlock {
+  var width: CGFloat
+  var height: CGFloat
+  var cell: CGSize
+  var rows: Int
+  var columns: Int
 }
 
 private func placedSlots(
@@ -176,21 +343,15 @@ private func placedSlots(
   columns: [Int],
   scale: CGFloat,
   viewSize: CGSize,
-  padding: CGFloat,
-  gap: CGFloat
+  spacing: SlotSpacing,
+  sideBySide: Bool
 ) -> [CGRect] {
-  struct Block {
-    var width: CGFloat
-    var height: CGFloat
-    var cell: CGSize
-    var rows: Int
-    var columns: Int
-  }
-  let blocks: [Block] = zip(groups, columns).map { group, columnCount in
+  let gap = spacing.gap
+  let blocks: [PlacedBlock] = zip(groups, columns).map { group, columnCount in
     let columnsInRow = max(columnCount, 1)
     let rows = Int(ceil(Double(group.indices.count) / Double(columnsInRow)))
     let cell = CGSize(width: group.cellSize.width * scale, height: group.cellSize.height * scale)
-    return Block(
+    return PlacedBlock(
       width: CGFloat(columnsInRow) * cell.width + CGFloat(max(0, columnsInRow - 1)) * gap,
       height: CGFloat(rows) * cell.height + CGFloat(max(0, rows - 1)) * gap,
       cell: cell,
@@ -198,29 +359,72 @@ private func placedSlots(
       columns: columnsInRow
     )
   }
+  var slots = Array(repeating: CGRect.zero, count: count)
+  if sideBySide {
+    let contentWidth =
+      blocks.reduce(CGFloat(0)) { $0 + $1.width } + CGFloat(max(0, blocks.count - 1))
+      * spacing.groupGap
+    let contentHeight = blocks.map(\.height).max() ?? 0
+    var x = (viewSize.width - contentWidth) / 2
+    let originY = (viewSize.height - contentHeight) / 2
+    for (offset, group) in groups.enumerated() {
+      let block = blocks[offset]
+      place(
+        group: group, block: block, originX: x,
+        originY: originY + (contentHeight - block.height) / 2, gap: gap, into: &slots)
+      x += block.width + spacing.groupGap
+    }
+    return slots
+  }
   let contentWidth = blocks.map(\.width).max() ?? 0
   let contentHeight =
-    blocks.reduce(CGFloat(0)) { $0 + $1.height } + CGFloat(max(0, blocks.count - 1)) * gap
+    blocks.reduce(CGFloat(0)) { $0 + $1.height } + CGFloat(max(0, blocks.count - 1))
+    * spacing.groupGap
   let originX = (viewSize.width - contentWidth) / 2
-  var slots = Array(repeating: CGRect.zero, count: count)
   var y = (viewSize.height - contentHeight) / 2
   for (offset, group) in groups.enumerated() {
     let block = blocks[offset]
-    var remaining = group.indices
-    for row in 0..<block.rows {
-      let take = min(block.columns, remaining.count)
-      let rowIndices = Array(remaining.prefix(take))
-      remaining.removeFirst(take)
-      var x = originX
-      let rowY = y + CGFloat(block.rows - 1 - row) * (block.cell.height + gap)
-      for index in rowIndices {
-        slots[index] = CGRect(x: x, y: rowY, width: block.cell.width, height: block.cell.height)
-        x += block.cell.width + gap
-      }
-    }
-    y += block.height + gap
+    place(group: group, block: block, originX: originX, originY: y, gap: gap, into: &slots)
+    y += block.height + spacing.groupGap
   }
   return slots
+}
+
+private func place(
+  group: SpaceGroup,
+  block: PlacedBlock,
+  originX: CGFloat,
+  originY: CGFloat,
+  gap: CGFloat,
+  into slots: inout [CGRect]
+) {
+  var remaining = group.indices
+  for row in 0..<block.rows {
+    let take = min(block.columns, remaining.count)
+    let rowIndices = Array(remaining.prefix(take))
+    remaining.removeFirst(take)
+    var x = originX
+    let rowY = originY + CGFloat(block.rows - 1 - row) * (block.cell.height + gap)
+    for index in rowIndices {
+      slots[index] = CGRect(x: x, y: rowY, width: block.cell.width, height: block.cell.height)
+      x += block.cell.width + gap
+    }
+  }
+}
+
+private func displayGroupBounds(pictures: [DeskPicture], slots: [CGRect]) -> [CGRect] {
+  var order: [String] = []
+  var rects: [String: CGRect] = [:]
+  for (picture, slot) in zip(pictures, slots) where slot.width > 0 && slot.height > 0 {
+    let key = picture.displayUUID.lowercased()
+    if let existing = rects[key] {
+      rects[key] = existing.union(slot)
+    } else {
+      order.append(key)
+      rects[key] = slot
+    }
+  }
+  return order.compactMap { rects[$0] }
 }
 
 /// `CGWarpMouseCursorPosition` counts from the top left of the primary display.

@@ -118,6 +118,41 @@ final class SpaceSwitchTests: XCTestCase {
     }
   }
 
+  func testStackedMonitorsGetAHorizontalLine() {
+    let pictures = [
+      picture("L1", display: "L", x: 0, y: 0, width: 200, height: 100, current: true),
+      picture("U1", display: "U", x: 0, y: 100, width: 200, height: 100, current: true),
+    ]
+    let lines = displaySeparators(for: pictures, viewSize: CGSize(width: 800, height: 500))
+    XCTAssertEqual(lines.count, 1)
+    XCTAssertFalse(lines[0].isVertical)
+    XCTAssertGreaterThan(lines[0].rect.width, lines[0].rect.height)
+  }
+
+  func testSideBySideMonitorsGetAVerticalLine() {
+    var left = picture("L1", display: "L", x: 0, y: 0, width: 200, height: 100, current: true)
+    var right = picture("R1", display: "R", x: 0, y: 0, width: 200, height: 100, current: true)
+    left.displayOrigin = CGPoint(x: 0, y: 0)
+    right.displayOrigin = CGPoint(x: 1800, y: 0)
+    let view = CGSize(width: 1000, height: 400)
+    let slots = pictureSlots(for: [left, right], viewSize: view)
+    XCTAssertLessThan(slots[0].maxX, slots[1].minX)
+    XCTAssertEqual(slots[0].minY, slots[1].minY, accuracy: 1)
+    let lines = displaySeparators(for: [left, right], viewSize: view)
+    XCTAssertEqual(lines.count, 1)
+    XCTAssertTrue(lines[0].isVertical)
+    XCTAssertGreaterThan(lines[0].rect.height, lines[0].rect.width)
+  }
+
+  func testOneMonitorHasNoSeparator() {
+    let pictures = [
+      picture("A", x: 0, y: 0, width: 200, height: 100, current: true),
+      picture("B", x: 200, y: 0, width: 200, height: 100, current: false),
+    ]
+    XCTAssertTrue(
+      displaySeparators(for: pictures, viewSize: CGSize(width: 800, height: 220)).isEmpty)
+  }
+
   func testThePlanCountsAFullScreenSpaceInTheRow() {
     let desktop = ParsedSpace(uuid: "A", managedID: 1, type: 0)
     let fullScreen = ParsedSpace(uuid: "F", managedID: 9, type: 4)

@@ -48,6 +48,16 @@ final class LabelAndPermissionTests: XCTestCase {
     panel.close()
   }
 
+  func testTheMonitorLineFollowsTheBackground() {
+    let onWhite = srgbComponents(of: displaySeparatorColor(on: .white))
+    let onBlack = srgbComponents(of: displaySeparatorColor(on: .black))
+    let onGray = displaySeparatorColor(
+      on: NSColor(srgbRed: 0.62, green: 0.62, blue: 0.64, alpha: 1))
+    XCTAssertLessThan(onWhite.red, 0.3)
+    XCTAssertGreaterThan(onBlack.red, 0.8)
+    XCTAssertEqual(onGray, .controlAccentColor)
+  }
+
   func testCaptionInkFlipsThePillForDarkText() {
     let white = captionInk(for: .white)
     XCTAssertEqual(white.pillRed, 0, accuracy: 0.001)

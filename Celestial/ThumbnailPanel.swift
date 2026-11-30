@@ -356,6 +356,7 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
     backgroundFill.setFill()
     dirtyRect.fill()
     guard permissionSetup == nil else { return }
+    drawDisplaySeparators()
 
     for (picture, drawn) in displaySlots() {
       let imageRect = drawPicture(picture, in: drawn)
@@ -543,6 +544,15 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
     let imageRect = imageRect(for: match.picture, in: match.drawn)
     editor.frame = captionEditorRect(in: imageRect, font: labelFont)
     editor.isHidden = editor.frame.width < 8 || editor.frame.height < 8
+  }
+
+  private func drawDisplaySeparators() {
+    let lines = displaySeparators(for: pictures, viewSize: bounds.size)
+    guard !lines.isEmpty else { return }
+    displaySeparatorColor(on: backgroundFill).setFill()
+    for line in lines where line.rect.width > 0 && line.rect.height > 0 {
+      NSBezierPath(roundedRect: line.rect, xRadius: 1, yRadius: 1).fill()
+    }
   }
 
   private func displaySlots() -> [(picture: DeskPicture, drawn: CGRect)] {

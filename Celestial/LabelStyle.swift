@@ -83,6 +83,21 @@ func srgbComponents(of color: NSColor) -> (
   return (red, green, blue, alpha)
 }
 
+/// The rule between monitors. A light field gets a dark line, a dark field
+/// gets a light line, and a middle gray gets the accent color so it does not
+/// disappear into either.
+func displaySeparatorColor(on background: NSColor) -> NSColor {
+  let (red, green, blue, _) = srgbComponents(of: background)
+  let luminance = (0.2126 * red) + (0.7152 * green) + (0.0722 * blue)
+  if luminance > 0.72 {
+    return NSColor(srgbRed: 0.16, green: 0.16, blue: 0.18, alpha: 1)
+  }
+  if luminance < 0.32 {
+    return NSColor(srgbRed: 0.94, green: 0.94, blue: 0.96, alpha: 1)
+  }
+  return .controlAccentColor
+}
+
 func resolvedLabelColor(choice: LabelColorChoice, custom: NSColor) -> NSColor {
   switch choice {
   case .white:

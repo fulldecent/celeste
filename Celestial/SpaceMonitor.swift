@@ -32,6 +32,9 @@ struct DeskPicture {
   var spaceUUID: String?
   var image: CGImage?
   var isCurrent: Bool
+  /// The display's origin in the global screen space. `.zero` when the
+  /// picture was built without a screen, which keeps the groups stacked.
+  var displayOrigin: CGPoint = .zero
 
   func caption(includingName: Bool) -> String {
     if nameIsCustom, let spaceLabel, let stored = storedSpaceName(spaceLabel) {
@@ -190,7 +193,8 @@ struct SpaceSnapshot {
             nameIsCustom: cell.custom,
             spaceUUID: cell.uuid,
             image: image(screen.uuid, cell.uuid),
-            isCurrent: cell.current
+            isCurrent: cell.current,
+            displayOrigin: screen.frame.origin
           ))
       }
       rowY += screen.frame.height
