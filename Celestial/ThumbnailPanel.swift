@@ -69,13 +69,15 @@ final class ThumbnailPanel: NSPanel {
     becomesKeyOnlyIfNeeded = false
     let fullscreen = styleMask.contains(.fullScreen)
     if fullscreen {
-      NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps])
+      // Called from the double-click, which is the user gesture that lets
+      // this full-screen display take the keyboard from the other screen.
+      NSApp.activate()
     }
     claimNameEditField(field)
     guard fullscreen, let field else { return }
     DispatchQueue.main.async { [weak self, weak field] in
       guard let self, let field, self.acceptsKeyForNameEdit else { return }
-      NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps])
+      NSApp.activate()
       self.claimNameEditField(field)
     }
   }
@@ -325,7 +327,11 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
       if permissionSetup == nil,
         let index = pictureIndex(at: start, pictures: pictures, viewSize: bounds.size)
       {
-        pendingEditUUID = editableSpaceUUID(clickCount: event.clickCount, picture: pictures[index])
+        let picture = pictures[index]
+        pendingEditUUID = editableSpaceUUID(clickCount: event.clickCount, picture: picture)
+        if pendingEditUUID != nil, window.styleMask.contains(.fullScreen) {
+          NSApp.activate()
+        }
       }
       return
     }
