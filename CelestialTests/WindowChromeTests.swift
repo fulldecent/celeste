@@ -153,7 +153,7 @@ final class WindowChromeTests: XCTestCase {
         spaceLabel: "Desktop 2",
         spaceUUID: "space",
         image: nil,
-        isCurrent: false
+        isCurrent: true
       )
     ]
     let window = NSWindow(

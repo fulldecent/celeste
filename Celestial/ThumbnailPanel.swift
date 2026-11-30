@@ -389,6 +389,9 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
 
     for (picture, drawn) in displaySlots() {
       let imageRect = drawPicture(picture, in: drawn)
+      if !picture.isCurrent {
+        drawUnselectedShade(in: drawn)
+      }
       if !sameSpaceUUID(picture.spaceUUID, editingUUID) {
         drawCaption(picture.caption(includingName: includesDisplayName), in: imageRect)
       }
@@ -667,13 +670,25 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
     (text as NSString).draw(in: textRect, withAttributes: attributes)
   }
 
+  private func drawUnselectedShade(in slot: CGRect) {
+    guard slot.width > 2, slot.height > 2 else { return }
+    NSColor.black.withAlphaComponent(0.42).setFill()
+    NSBezierPath(rect: slot).fill()
+  }
+
   private func drawCurrentBorder(around slot: CGRect) {
-    let borderRect = slot.insetBy(dx: 1.5, dy: 1.5)
-    guard borderRect.width > 2, borderRect.height > 2 else { return }
+    let outer = slot.insetBy(dx: 3, dy: 3)
+    guard outer.width > 8, outer.height > 8 else { return }
+    let accent = NSBezierPath(roundedRect: outer, xRadius: 6, yRadius: 6)
+    accent.lineWidth = 6
     NSColor.controlAccentColor.setStroke()
-    let border = NSBezierPath(roundedRect: borderRect, xRadius: 4, yRadius: 4)
-    border.lineWidth = 2.5
-    border.stroke()
+    accent.stroke()
+    let inner = outer.insetBy(dx: 4, dy: 4)
+    guard inner.width > 4, inner.height > 4 else { return }
+    let hairline = NSBezierPath(roundedRect: inner, xRadius: 3, yRadius: 3)
+    hairline.lineWidth = 2
+    NSColor.white.setStroke()
+    hairline.stroke()
   }
 }
 
