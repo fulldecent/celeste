@@ -39,6 +39,10 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
   func show(pictures: [DeskPicture]) {
     self.pictures = pictures
     showingPermission = false
+    if panels.contains(where: { $0.wantsFullScreen || $0.styleMask.contains(.fullScreen) }) {
+      apply(pictures, arrangement: preferences.arrangement)
+      return
+    }
     let arrangement = preferences.arrangement
     if appliedArrangement != arrangement {
       dismissedFrameKeys.removeAll()
@@ -91,7 +95,8 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
       // Full screen, and the moment before the mask includes `.fullScreen`,
       // has to stay at the normal level. A later photograph must not lift
       // that panel back to floating.
-      if panel.styleMask.contains(.fullScreen)
+      if panel.wantsFullScreen
+        || panel.styleMask.contains(.fullScreen)
         || panel.collectionBehavior.contains(.fullScreenPrimary)
       {
         panel.level = .normal

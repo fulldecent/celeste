@@ -90,11 +90,18 @@ final class ThumbnailPanel: NSPanel {
     !styleMask.contains(.utilityWindow)
   }
 
+  /// True from the moment a full-screen Space is requested until it is left.
+  /// A Space notification arrives in that gap, before the style mask includes
+  /// `.fullScreen`, and must not put the floating window back.
+  private(set) var wantsFullScreen = false
+  private var fullScreenEntryQueued = false
+
   /// The utility title bar cannot enter a full-screen Space. It comes back
   /// when the Space is left. `canJoinAllSpaces` and `stationary` also have to
   /// be off, or the window never moves into the new Space. A floating level
   /// is refused the same way, so the level drops before the transition starts.
   func beginFullScreenTransition() {
+    wantsFullScreen = true
     styleMask.remove(.utilityWindow)
     styleMask.remove(.nonactivatingPanel)
     styleMask.insert(.titled)
@@ -108,6 +115,8 @@ final class ThumbnailPanel: NSPanel {
 
   /// The small window gets its thin title bar back and joins every Space again.
   func restoreFloatingChrome() {
+    wantsFullScreen = false
+    fullScreenEntryQueued = false
     styleMask.insert(.utilityWindow)
     styleMask.insert(.nonactivatingPanel)
     level = .normal
@@ -115,13 +124,38 @@ final class ThumbnailPanel: NSPanel {
     collectionBehavior = floatingPanelBehavior
   }
 
-  override func toggleFullScreen(_ sender: Any?) {
-    if !styleMask.contains(.fullScreen) {
-      beginFullScreenTransition()
-      NSApp.activate()
-      makeKeyAndOrderFront(nil)
+  /// The green button on the mini window. Click enters full screen. Option-click
+  /// still zooms, which is the button's old behavior.
+  override func zoom(_ sender: Any?) {
+    if NSEvent.modifierFlags.contains(.option) {
+      super.zoom(sender)
+      return
     }
-    super.toggleFullScreen(sender)
+    toggleFullScreen(nil)
+  }
+
+  override func toggleFullScreen(_ sender: Any?) {
+    if styleMask.contains(.fullScreen) {
+      super.toggleFullScreen(nil)
+      return
+    }
+    beginFullScreenTransition()
+    NSApp.activate()
+    makeKeyAndOrderFront(nil)
+    // The menu that sent this action is still tracking. Asking for the Space
+    // on the next turn is what lets a click on the mini window succeed.
+    guard !fullScreenEntryQueued else { return }
+    fullScreenEntryQueued = true
+    DispatchQueue.main.async { [weak self] in
+      self?.enterFullScreenNow()
+    }
+  }
+
+  private func enterFullScreenNow() {
+    fullScreenEntryQueued = false
+    guard wantsFullScreen, !styleMask.contains(.fullScreen) else { return }
+    beginFullScreenTransition()
+    super.toggleFullScreen(nil)
   }
 
   /// The transition can fail after the blocking behaviors are already gone.
