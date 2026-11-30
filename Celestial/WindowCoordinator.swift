@@ -319,8 +319,11 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     let fill = preferences.backgroundColor
     for panel in panels {
       panel.thumbnailView.labelPointSize = pointSize
-      panel.thumbnailView.backgroundFill = fill
-      panel.backgroundColor = fill
+      // The welcome cards use black label text. The thumbnail background
+      // must not paint that window, or a black field hides the words.
+      let field = panel.frameKey == Self.permissionKey ? NSColor.white : fill
+      panel.thumbnailView.backgroundFill = field
+      panel.backgroundColor = field
     }
   }
 

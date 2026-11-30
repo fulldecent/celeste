@@ -26,6 +26,28 @@ final class LabelAndPermissionTests: XCTestCase {
     XCTAssertEqual(stored.blue, 0.6, accuracy: 0.01)
   }
 
+  func testTheWelcomeWindowStaysWhiteWhenThumbnailsAreBlack() {
+    let suite = "CelestialTests.welcome.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let preferences = Preferences(defaults: defaults)
+    preferences.register()
+    preferences.backgroundColorChoice = .black
+    let coordinator = WindowCoordinator(preferences: preferences)
+    coordinator.showPermissionSetup(
+      PermissionSetupState(
+        screenRecordingGranted: false, controlGranted: false, controlSkipped: false))
+    guard let panel = coordinator.panelToFillDisplay() else {
+      XCTFail("the welcome window did not open")
+      return
+    }
+    let field = srgbComponents(of: panel.thumbnailView.backgroundFill)
+    XCTAssertEqual(field.red, 1, accuracy: 0.01)
+    XCTAssertEqual(field.green, 1, accuracy: 0.01)
+    XCTAssertEqual(field.blue, 1, accuracy: 0.01)
+    panel.close()
+  }
+
   func testCaptionInkFlipsThePillForDarkText() {
     let white = captionInk(for: .white)
     XCTAssertEqual(white.pillRed, 0, accuracy: 0.001)
