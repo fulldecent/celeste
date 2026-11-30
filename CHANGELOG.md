@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.1](https://github.com/fulldecent/celeste/compare/1.0.0...1.0.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* activate Celeste from the full-screen rename click ([81f6152](https://github.com/fulldecent/celeste/commit/81f61521ec023677a72b7bb6e5ddf5305ade38a7))
+* color the field behind the thumbnails ([05df9dc](https://github.com/fulldecent/celeste/commit/05df9dc079b91dc7ec710a5ede62a40051ed4c52))
+* draw a line between monitors ([aaa1b93](https://github.com/fulldecent/celeste/commit/aaa1b938f47f072498d70f4eea9e3dea20d1b456))
+* enter full screen from the mini window's green button ([cafbf6e](https://github.com/fulldecent/celeste/commit/cafbf6e67a61a4b14545630fcee27ffd8886c1f8))
+* enter full screen from the thumbnail window ([7012d54](https://github.com/fulldecent/celeste/commit/7012d54d09200bb60efbd59f7e7a2220567e3b15))
+* keep a double-click from switching Spaces ([3260660](https://github.com/fulldecent/celeste/commit/3260660e7945c91b0e40813e5c9f7daa45841bfb))
+* keep Space names for 96 hours after quit ([9d2ce8e](https://github.com/fulldecent/celeste/commit/9d2ce8e9ff2c40bc65e294428a1ed3a98fad4533))
+* keep the welcome cards readable on a black background ([3d70061](https://github.com/fulldecent/celeste/commit/3d70061cdb3a132a5aa45316f9e53a56af12dcbc))
+* make the current Space obvious ([a279de8](https://github.com/fulldecent/celeste/commit/a279de802be1421fba10c9e472864f3b9de2230d))
+* send rename keystrokes to a full-screen display ([476ceca](https://github.com/fulldecent/celeste/commit/476cecadcaed2df00f42121a17e5c80b44a02816))
+
 ## 1.0.0 (2026-11-30)
 
 
