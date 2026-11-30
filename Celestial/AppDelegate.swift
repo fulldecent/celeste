@@ -114,11 +114,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     notePermissionChoice()
   }
 
-  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
-  {
-    if !flag {
-      presentCurrentPictures()
-    }
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+    // A closed panel stays closed across refreshes. The Dock icon is the
+    // explicit reopen, including when another panel is still on screen.
+    coordinator.reopen()
+    presentCurrentPictures()
     NSApp.activate()
     return true
   }
@@ -423,6 +423,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       coordinator.show(pictures: pictures(from: snapshot))
     }
     if currentChanged {
+      // Drop a photograph that is still in flight. Its Spaces matched when
+      // the shutter opened, and they can match again after a later hop back,
+      // which would store the middle Space under the one on screen now.
+      generation += 1
+      captureInFlight = false
       scheduleCapture()
       return
     }
