@@ -61,10 +61,33 @@ final class ThumbnailPanel: NSPanel {
 
   /// The panel stays out of the way until a caption is being typed. A
   /// nonactivating panel can take the keyboard without taking the menu bar.
-  func focusForNameEdit() {
+  /// A full-screen Space cannot. The other display keeps the keyboard until
+  /// this app is the active one, so the edit activates Celeste and then
+  /// claims the field again on the next turn, after activation settles.
+  func focusForNameEdit(field: NSTextField?) {
     acceptsKeyForNameEdit = true
     becomesKeyOnlyIfNeeded = false
+    let fullscreen = styleMask.contains(.fullScreen)
+    if fullscreen {
+      NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps])
+    }
+    claimNameEditField(field)
+    guard fullscreen, let field else { return }
+    DispatchQueue.main.async { [weak self, weak field] in
+      guard let self, let field, self.acceptsKeyForNameEdit else { return }
+      NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps])
+      self.claimNameEditField(field)
+    }
+  }
+
+  private func claimNameEditField(_ field: NSTextField?) {
     makeKey()
+    if canBecomeMain {
+      makeMain()
+    }
+    guard let field else { return }
+    makeFirstResponder(field)
+    field.selectText(nil)
   }
 
   func releaseNameEditFocus() {
@@ -484,9 +507,7 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
     // A hidden window cannot become key. Taking focus then ends editing
     // at once, which would remove the field before a key arrives.
     if let panel = window as? ThumbnailPanel, panel.isVisible {
-      panel.focusForNameEdit()
-      panel.makeFirstResponder(editor.field)
-      editor.field.selectText(nil)
+      panel.focusForNameEdit(field: editor.field)
     }
     DispatchQueue.main.async { [weak self] in
       guard let self, self.nameEditor != nil else { return }
