@@ -43,7 +43,7 @@ final class ThumbnailPanel: NSPanel {
     collectionBehavior = floatingPanelBehavior
     isRestorable = false
     animationBehavior = .none
-    backgroundColor = .windowBackgroundColor
+    backgroundColor = .white
     // A floor on both sides, not a ratio. The cells keep their own aspect
     // ratio inside whatever frame the user drags out.
     contentMinSize = NSSize(width: 180, height: 100)
@@ -178,6 +178,10 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
     didSet { needsDisplay = true }
   }
   var labelColor: NSColor = .white {
+    didSet { needsDisplay = true }
+  }
+  /// The field around the photographs. White is the color it starts on.
+  var backgroundFill: NSColor = .white {
     didSet { needsDisplay = true }
   }
   var permissionSetup: PermissionSetupState? {
@@ -315,7 +319,7 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
   }
 
   override func draw(_ dirtyRect: NSRect) {
-    NSColor.windowBackgroundColor.setFill()
+    backgroundFill.setFill()
     dirtyRect.fill()
     guard permissionSetup == nil else { return }
 

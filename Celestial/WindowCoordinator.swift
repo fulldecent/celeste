@@ -311,10 +311,11 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 
   func applyLabelStyle() {
     let pointSize = preferences.labelSize.pointSize
-    let color = preferences.labelColor
+    let fill = preferences.backgroundColor
     for panel in panels {
       panel.thumbnailView.labelPointSize = pointSize
-      panel.thumbnailView.labelColor = color
+      panel.thumbnailView.backgroundFill = fill
+      panel.backgroundColor = fill
     }
   }
 

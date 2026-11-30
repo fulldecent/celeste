@@ -171,12 +171,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let colorMenu = NSMenu()
     for choice in [LabelColorChoice.white, .black, .gray, .custom] {
       let item = colorMenu.addItem(
-        withTitle: choice.menuTitle, action: #selector(chooseLabelColor(_:)), keyEquivalent: "")
+        withTitle: choice.menuTitle, action: #selector(chooseBackgroundColor(_:)),
+        keyEquivalent: "")
       item.target = self
       item.representedObject = choice.rawValue
-      item.state = preferences.labelColorChoice == choice ? .on : .off
+      item.state = preferences.backgroundColorChoice == choice ? .on : .off
     }
-    let colorItem = NSMenuItem(title: "Label Color", action: nil, keyEquivalent: "")
+    let colorItem = NSMenuItem(title: "Background Color", action: nil, keyEquivalent: "")
     colorItem.submenu = colorMenu
     menu.addItem(colorItem)
     let screens = SpaceMonitor.attachedScreens().map { ScreenRef(uuid: $0.uuid, name: $0.name) }
@@ -245,26 +246,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     coordinator.applyLabelStyle()
   }
 
-  @objc func chooseLabelColor(_ sender: Any?) {
+  @objc func chooseBackgroundColor(_ sender: Any?) {
     guard let raw = (sender as? NSMenuItem)?.representedObject as? String,
       let choice = LabelColorChoice(rawValue: raw)
     else { return }
-    preferences.labelColorChoice = choice
+    preferences.backgroundColorChoice = choice
     coordinator.applyLabelStyle()
     guard choice == .custom, !runningUnderTests else { return }
     let panel = NSColorPanel.shared
     panel.showsAlpha = false
     panel.isContinuous = true
-    panel.color = preferences.customLabelColor
+    panel.color = preferences.customBackgroundColor
     panel.setTarget(self)
-    panel.setAction(#selector(customLabelColorChanged(_:)))
+    panel.setAction(#selector(customBackgroundColorChanged(_:)))
     NSApp.activate()
     panel.orderFront(nil)
   }
 
-  @objc func customLabelColorChanged(_ sender: NSColorPanel) {
-    preferences.customLabelColor = sender.color
-    preferences.labelColorChoice = .custom
+  @objc func customBackgroundColorChanged(_ sender: NSColorPanel) {
+    preferences.customBackgroundColor = sender.color
+    preferences.backgroundColorChoice = .custom
     coordinator.applyLabelStyle()
   }
 

@@ -11,16 +11,16 @@ final class LabelAndPermissionTests: XCTestCase {
     let preferences = Preferences(defaults: defaults)
     preferences.register()
     XCTAssertEqual(preferences.labelSize, .small)
-    XCTAssertEqual(preferences.labelColorChoice, .white)
+    XCTAssertEqual(preferences.backgroundColorChoice, .white)
 
     preferences.labelSize = .large
-    preferences.labelColorChoice = .black
+    preferences.backgroundColorChoice = .black
     XCTAssertEqual(preferences.labelSize.pointSize, 22)
-    XCTAssertEqual(preferences.labelColorChoice, .black)
+    XCTAssertEqual(preferences.backgroundColorChoice, .black)
 
-    preferences.labelColorChoice = .custom
-    preferences.customLabelColor = NSColor(srgbRed: 0.2, green: 0.4, blue: 0.6, alpha: 1)
-    let stored = srgbComponents(of: preferences.labelColor)
+    preferences.backgroundColorChoice = .custom
+    preferences.customBackgroundColor = NSColor(srgbRed: 0.2, green: 0.4, blue: 0.6, alpha: 1)
+    let stored = srgbComponents(of: preferences.backgroundColor)
     XCTAssertEqual(stored.red, 0.2, accuracy: 0.01)
     XCTAssertEqual(stored.green, 0.4, accuracy: 0.01)
     XCTAssertEqual(stored.blue, 0.6, accuracy: 0.01)

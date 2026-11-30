@@ -16,8 +16,8 @@ final class Preferences {
     static let frames = "windowFrames"
     static let spaceNames = "spaceNames"
     static let labelSize = "labelSize"
-    static let labelColor = "labelColor"
-    static let customLabelColor = "customLabelColor"
+    static let backgroundColor = "backgroundColor"
+    static let customBackgroundColor = "customBackgroundColor"
     static let excludedDisplays = "excludedDisplays"
     static let permissionSetupComplete = "permissionSetupComplete"
     static let controlSkipped = "controlSkipped"
@@ -35,7 +35,7 @@ final class Preferences {
       Key.opacity: 1.0,
       Key.floatOnTop: true,
       Key.labelSize: LabelSize.small.rawValue,
-      Key.labelColor: LabelColorChoice.white.rawValue,
+      Key.backgroundColor: LabelColorChoice.white.rawValue,
     ])
   }
 
@@ -59,18 +59,21 @@ final class Preferences {
     set { defaults.set(newValue.rawValue, forKey: Key.labelSize) }
   }
 
-  var labelColorChoice: LabelColorChoice {
-    get { LabelColorChoice(rawValue: defaults.string(forKey: Key.labelColor) ?? "") ?? .white }
-    set { defaults.set(newValue.rawValue, forKey: Key.labelColor) }
+  var backgroundColorChoice: LabelColorChoice {
+    get {
+      LabelColorChoice(rawValue: defaults.string(forKey: Key.backgroundColor) ?? "") ?? .white
+    }
+    set { defaults.set(newValue.rawValue, forKey: Key.backgroundColor) }
   }
 
-  var customLabelColor: NSColor {
-    get { storedColor(defaults.string(forKey: Key.customLabelColor)) ?? .white }
-    set { defaults.set(storedColorString(newValue), forKey: Key.customLabelColor) }
+  var customBackgroundColor: NSColor {
+    get { storedColor(defaults.string(forKey: Key.customBackgroundColor)) ?? .white }
+    set { defaults.set(storedColorString(newValue), forKey: Key.customBackgroundColor) }
   }
 
-  var labelColor: NSColor {
-    resolvedLabelColor(choice: labelColorChoice, custom: customLabelColor)
+  /// The field behind the thumbnails. White is the color it starts on.
+  var backgroundColor: NSColor {
+    resolvedLabelColor(choice: backgroundColorChoice, custom: customBackgroundColor)
   }
 
   /// Screen Recording was missing at launch, or the two-permission window

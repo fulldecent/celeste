@@ -87,17 +87,17 @@ final class WindowChromeTests: XCTestCase {
     let size = menu.item(withTitle: "Label Size")?.submenu
     XCTAssertEqual(size?.items.map(\.title), ["Small", "Medium", "Large"])
     XCTAssertEqual(size?.items.filter { $0.state == .on }.count, 1)
-    let color = menu.item(withTitle: "Label Color")?.submenu
+    let color = menu.item(withTitle: "Background Color")?.submenu
     XCTAssertEqual(color?.items.map(\.title), ["White", "Black", "Gray", "Select Color…"])
     XCTAssertEqual(color?.items.filter { $0.state == .on }.count, 1)
 
     let dock = delegate.applicationDockMenu(NSApp)
     XCTAssertNotNil(dock?.item(withTitle: "Label Size")?.submenu)
-    XCTAssertNotNil(dock?.item(withTitle: "Label Color")?.submenu)
+    XCTAssertNotNil(dock?.item(withTitle: "Background Color")?.submenu)
 
     let windowMenu = NSApp.mainMenu?.item(withTitle: "Window")?.submenu
     XCTAssertNil(windowMenu?.item(withTitle: "Label Size"))
-    XCTAssertNil(windowMenu?.item(withTitle: "Label Color"))
+    XCTAssertNil(windowMenu?.item(withTitle: "Background Color"))
   }
 
   func testFloatOnTopMenuTogglesThePreference() {
