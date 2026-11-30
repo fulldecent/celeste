@@ -544,6 +544,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let targets = before.captureTargets.filter { included.contains($0.uuid.lowercased()) }
         let images = try await ScreenCapturer.capture(targets: targets, excluding: excluded)
         guard ticket == self.generation else { return }
+        guard CGPreflightScreenCaptureAccess(), self.preferences.permissionSetupComplete else {
+          return
+        }
         let after = SpaceMonitor.snapshot()
         guard after.signature == before.signature else {
           // The Space changed while the shutter was open. Show the
@@ -557,9 +560,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           return
         }
         for (uuid, image) in images {
-          if let space = after.spaceUUID(forDisplayUUID: uuid) {
-            self.cache.save(display: uuid, space: space, image: image)
-          }
+          // A display SkyLight cannot name has no Space uuid. Keep that
+          // photograph on the display, and do not file it under a Space.
+          self.cache.save(
+            display: uuid, space: after.spaceUUID(forDisplayUUID: uuid), image: image)
         }
         self.remember(after)
         guard !images.isEmpty else {
@@ -612,7 +616,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       ).map { $0.lowercased() }
     )
     for screen in snapshot.screens where included.contains(screen.uuid.lowercased()) {
-      guard let space = snapshot.spaceUUID(forDisplayUUID: screen.uuid) else { continue }
+      let space = snapshot.spaceUUID(forDisplayUUID: screen.uuid)
       if cache.image(display: screen.uuid, space: space) == nil {
         return true
       }
@@ -621,8 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func cachedImage(display: String, space: String?) -> CGImage? {
-    guard let space else { return nil }
-    return cache.image(display: display, space: space)
+    cache.image(display: display, space: space)
   }
 }
 
@@ -630,11 +633,11 @@ final class PictureCache {
   private var images: [String: CGImage] = [:]
   private var order: [String] = []
 
-  func image(display: String, space: String) -> CGImage? {
+  func image(display: String, space: String?) -> CGImage? {
     images[key(display, space)]
   }
 
-  func save(display: String, space: String, image: CGImage) {
+  func save(display: String, space: String?, image: CGImage) {
     let key = key(display, space)
     images[key] = image
     order.removeAll { $0 == key }
@@ -644,8 +647,8 @@ final class PictureCache {
     }
   }
 
-  private func key(_ display: String, _ space: String) -> String {
-    "\(display)|\(space)"
+  private func key(_ display: String, _ space: String?) -> String {
+    "\(display)|\(space ?? "")"
   }
 }
 

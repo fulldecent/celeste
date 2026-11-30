@@ -63,8 +63,10 @@ enum ScreenCapturer {
 
   /// `SCShareableContent` sometimes omits the built-in display's
   /// `CGDirectDisplayID` for a call and still returns that panel. With one
-  /// display on each side, that panel is the one to photograph. Otherwise
-  /// the point size is the match.
+  /// display on each side, that panel is the one to photograph. A size match
+  /// is not used. Two monitors can share a pixel size, and storing one's
+  /// photograph under the other's Space is worse than waiting for the next
+  /// refresh.
   private static func display(
     for target: CaptureTarget, in content: SCShareableContent, targetCount: Int
   ) -> SCDisplay? {
@@ -75,13 +77,6 @@ enum ScreenCapturer {
     }
     if content.displays.count == 1, targetCount == 1 {
       return content.displays[0]
-    }
-    let width = Int(target.pointSize.width.rounded())
-    let height = Int(target.pointSize.height.rounded())
-    for display in content.displays {
-      if display.width == width, display.height == height {
-        return display
-      }
     }
     return nil
   }

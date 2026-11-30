@@ -86,36 +86,60 @@ private func slotSpacing(in viewSize: CGSize) -> (padding: CGFloat, gap: CGFloat
   return (padding, gap)
 }
 
+/// Largest scale that fits, with each group using as many columns as that
+/// scale's cell width allows. More columns use less height, so this is the
+/// layout the old column-by-column search would have picked, without walking
+/// the product of every display's column counts.
 private func columnCounts(
   for groups: [SpaceGroup],
   viewSize: CGSize,
   padding: CGFloat,
   gap: CGFloat
 ) -> [Int] {
-  let limits = groups.map { max($0.indices.count, 1) }
-  var current = Array(repeating: 1, count: groups.count)
-  var best = current
-  var bestScale: CGFloat = -1
-  var bestColumns = 0
-  while true {
-    let scale = layoutScale(
-      groups: groups, columns: current, viewSize: viewSize, padding: padding, gap: gap)
-    let usedColumns = current.reduce(0, +)
-    if scale > bestScale + 0.0001 || (scale >= bestScale - 0.0001 && usedColumns > bestColumns) {
-      bestScale = scale
-      bestColumns = usedColumns
-      best = current
+  guard !groups.isEmpty else { return [] }
+  var low: CGFloat = 0
+  var high: CGFloat = 64
+  var best = Array(repeating: 1, count: groups.count)
+  for _ in 0..<28 {
+    let mid = (low + high) / 2
+    if let columns = columnsFitting(
+      scale: mid, groups: groups, viewSize: viewSize, padding: padding, gap: gap)
+    {
+      best = columns
+      low = mid
+    } else {
+      high = mid
     }
-    var digit = 0
-    while digit < current.count {
-      current[digit] += 1
-      if current[digit] <= limits[digit] { break }
-      current[digit] = 1
-      digit += 1
-    }
-    if digit == current.count { break }
   }
   return best
+}
+
+private func columnsFitting(
+  scale: CGFloat,
+  groups: [SpaceGroup],
+  viewSize: CGSize,
+  padding: CGFloat,
+  gap: CGFloat
+) -> [Int]? {
+  let innerWidth = viewSize.width - padding * 2
+  let innerHeight = viewSize.height - padding * 2
+  guard innerWidth > 1, innerHeight > 1, scale > 0 else { return nil }
+  var columns: [Int] = []
+  var height = CGFloat(max(0, groups.count - 1)) * gap
+  for group in groups {
+    guard group.cellSize.width > 0, group.cellSize.height > 0 else { return nil }
+    let count = max(group.indices.count, 1)
+    let cellWidth = group.cellSize.width * scale
+    let cellHeight = group.cellSize.height * scale
+    guard cellWidth <= innerWidth else { return nil }
+    let fitted = Int(floor((innerWidth + gap) / (cellWidth + gap)))
+    let columnCount = min(count, max(1, fitted))
+    let rows = Int(ceil(Double(count) / Double(columnCount)))
+    height += CGFloat(rows) * cellHeight + CGFloat(max(0, rows - 1)) * gap
+    columns.append(columnCount)
+  }
+  guard height <= innerHeight + 0.5 else { return nil }
+  return columns
 }
 
 private func layoutScale(
@@ -319,7 +343,10 @@ enum SpaceSwitch {
     else {
       return
     }
-    cancelPending()
+    // A second click can arrive while the pointer is still on the display
+    // the first click warped to. Finish that request first so its saved
+    // position is restored, then this request records its own.
+    finish(token: generation)
     generation += 1
     let token = generation
     savedCursor = nil

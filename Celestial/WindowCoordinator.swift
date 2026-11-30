@@ -8,6 +8,9 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
   private var showingPermission = false
   private var suppressFrameSave = false
   private var userDismissedPermission = false
+  private var rebuilding = false
+  private var dismissedFrameKeys: Set<String> = []
+  private var appliedArrangement: WindowArrangement?
   private var permissionState = PermissionSetupState(
     screenRecordingGranted: false,
     controlGranted: false,
@@ -37,6 +40,13 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     self.pictures = pictures
     showingPermission = false
     let arrangement = preferences.arrangement
+    if appliedArrangement != arrangement {
+      dismissedFrameKeys.removeAll()
+      appliedArrangement = arrangement
+    }
+    if arrangement == .unified, dismissedFrameKeys.contains(Self.unifiedKey) {
+      return
+    }
     if panelStructureMatches(pictures, arrangement: arrangement) {
       apply(pictures, arrangement: arrangement)
     } else {
@@ -78,11 +88,21 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 
   func setFloatOnTop(_ enabled: Bool) {
     for panel in panels {
+      // Full screen, and the moment before the mask includes `.fullScreen`,
+      // has to stay at the normal level. A later photograph must not lift
+      // that panel back to floating.
+      if panel.styleMask.contains(.fullScreen)
+        || panel.collectionBehavior.contains(.fullScreenPrimary)
+      {
+        panel.level = .normal
+        continue
+      }
       panel.level = enabled ? .floating : .normal
     }
   }
 
   func reopen() {
+    dismissedFrameKeys.removeAll()
     if panels.isEmpty {
       if showingPermission {
         showPermissionSetup(permissionState)
@@ -119,6 +139,8 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     guard let panel = notification.object as? ThumbnailPanel else { return }
     if panel.frameKey == Self.permissionKey {
       userDismissedPermission = true
+    } else if !rebuilding {
+      dismissedFrameKeys.insert(panel.frameKey)
     }
     panels.removeAll { $0 === panel }
   }
@@ -133,7 +155,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     case .unified:
       return panels.count == 1 && panels[0].frameKey == Self.unifiedKey
     case .perScreen:
-      let displays = displayUUIDs(in: pictures)
+      let displays = displayUUIDs(in: pictures).filter { !dismissedFrameKeys.contains($0) }
       return Set(panels.map(\.frameKey)) == Set(displays) && panels.count == displays.count
     }
   }
@@ -164,11 +186,14 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 
   private func rebuild(_ pictures: [DeskPicture], arrangement: WindowArrangement, permission: Bool)
   {
-    for panel in panels {
+    let existing = panels
+    rebuilding = true
+    for panel in existing {
       panel.delegate = nil
       panel.orderOut(nil)
       panel.close()
     }
+    rebuilding = false
     panels = []
 
     if permission {
@@ -205,7 +230,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
         )
       ]
     case .perScreen:
-      panels = displayUUIDs(in: pictures).map { uuid in
+      panels = displayUUIDs(in: pictures).filter { !dismissedFrameKeys.contains($0) }.map { uuid in
         let group = pictures.filter { $0.displayUUID == uuid }
         return makePanel(
           pictures: group,
