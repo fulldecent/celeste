@@ -8,6 +8,8 @@ enum WindowArrangement: String {
 /// Opacity stops at 20%. A window at 0% is still on screen and hard to find again.
 final class Preferences {
   static let minimumOpacity = 0.2
+  /// Custom Space names survive quitting, then lapse.
+  static let spaceNameLifetime: TimeInterval = 96 * 60 * 60
 
   private enum Key {
     static let arrangement = "arrangement"
@@ -15,6 +17,7 @@ final class Preferences {
     static let floatOnTop = "floatOnTop"
     static let frames = "windowFrames"
     static let spaceNames = "spaceNames"
+    static let spaceNamesSavedAt = "spaceNamesSavedAt"
     static let labelSize = "labelSize"
     static let backgroundColor = "backgroundColor"
     static let customBackgroundColor = "customBackgroundColor"
@@ -149,6 +152,48 @@ final class Preferences {
     }
     if stored.isEmpty {
       defaults.removeObject(forKey: Key.spaceNames)
+      defaults.removeObject(forKey: Key.spaceNamesSavedAt)
+    } else {
+      defaults.set(stored, forKey: Key.spaceNames)
+      noteSpaceNamesSaved()
+    }
+  }
+
+  /// Marks the names as saved now. Quitting calls this so the 96 hours start
+  /// when the app exits, not when the name was first typed.
+  func noteSpaceNamesSaved(at now: Date = Date()) {
+    guard defaults.dictionary(forKey: Key.spaceNames) != nil else { return }
+    defaults.set(now.timeIntervalSince1970, forKey: Key.spaceNamesSavedAt)
+  }
+
+  /// Drops every saved name once the quit is more than 96 hours old.
+  /// Names written by an older build have no timestamp and are kept, then stamped.
+  func expireSpaceNames(at now: Date = Date()) {
+    guard defaults.dictionary(forKey: Key.spaceNames) != nil else { return }
+    let savedAt = defaults.double(forKey: Key.spaceNamesSavedAt)
+    guard savedAt > 0 else {
+      noteSpaceNamesSaved(at: now)
+      return
+    }
+    guard now.timeIntervalSince1970 - savedAt > Self.spaceNameLifetime else { return }
+    defaults.removeObject(forKey: Key.spaceNames)
+    defaults.removeObject(forKey: Key.spaceNamesSavedAt)
+  }
+
+  /// Drops names whose Space is gone. An empty list is not proof that every
+  /// Space was deleted, so it leaves the saved names alone.
+  func retainSpaceNames(stillPresent live: Set<String>) {
+    let liveKeys = Set(live.map { $0.lowercased() }.filter { !$0.isEmpty })
+    guard !liveKeys.isEmpty else { return }
+    guard var stored = defaults.dictionary(forKey: Key.spaceNames) else { return }
+    let doomed = stored.keys.filter { !liveKeys.contains($0.lowercased()) }
+    guard !doomed.isEmpty else { return }
+    for key in doomed {
+      stored.removeValue(forKey: key)
+    }
+    if stored.isEmpty {
+      defaults.removeObject(forKey: Key.spaceNames)
+      defaults.removeObject(forKey: Key.spaceNamesSavedAt)
     } else {
       defaults.set(stored, forKey: Key.spaceNames)
     }

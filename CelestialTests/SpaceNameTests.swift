@@ -85,6 +85,30 @@ final class SpaceNameTests: XCTestCase {
     XCTAssertEqual(preferences.spaceNames["OTHER"], "Play")
   }
 
+  func testSpaceNamesLastNinetySixHoursAfterQuitAndDropDeletedSpaces() {
+    let suite = "CelestialTests.spaceNames.lifetime.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let preferences = Preferences(defaults: defaults)
+    let saved = Date(timeIntervalSince1970: 1_700_000_000)
+    preferences.setSpaceName("Work", for: "KEEP")
+    preferences.setSpaceName("Gone", for: "DROP")
+    preferences.noteSpaceNamesSaved(at: saved)
+
+    preferences.expireSpaceNames(at: saved.addingTimeInterval(96 * 60 * 60))
+    XCTAssertEqual(preferences.spaceNames["KEEP"], "Work")
+    preferences.expireSpaceNames(at: saved.addingTimeInterval(96 * 60 * 60 + 1))
+    XCTAssertTrue(preferences.spaceNames.isEmpty)
+
+    preferences.setSpaceName("Work", for: "KEEP")
+    preferences.setSpaceName("Gone", for: "DROP")
+    preferences.retainSpaceNames(stillPresent: [])
+    XCTAssertEqual(preferences.spaceNames["DROP"], "Gone")
+    preferences.retainSpaceNames(stillPresent: ["keep"])
+    XCTAssertEqual(preferences.spaceNames["KEEP"], "Work")
+    XCTAssertNil(preferences.spaceNames["DROP"])
+  }
+
   func testDoubleClickOnTheCurrentSpaceEditsTheCaption() throws {
     let panel = makePanel(current: true)
     let view = panel.thumbnailView

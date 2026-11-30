@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     preferences.register()
     installMenus()
     guard !runningUnderTests else { return }
+    preferences.expireSpaceNames()
 
     // Delivered only on the workspace center. NotificationCenter.default stays silent.
     NSWorkspace.shared.notificationCenter.addObserver(
@@ -211,6 +212,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func applicationWillTerminate(_ notification: Notification) {
     timer?.invalidate()
     spacePoll?.invalidate()
+    guard !runningUnderTests else { return }
+    preferences.noteSpaceNamesSaved()
   }
 
   @objc func showAbout(_ sender: Any?) {
@@ -604,6 +607,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func pictures(from snapshot: SpaceSnapshot) -> [DeskPicture] {
+    let live = Set(snapshot.displays.flatMap { $0.spaces.map(\.uuid) })
+    preferences.retainSpaceNames(stillPresent: live)
     let all = snapshot.deskPictures(image: cachedImage, names: preferences.spaceNames)
     let included = Set(
       includedDisplayUUIDs(
