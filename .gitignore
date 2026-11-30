@@ -1,0 +1,46 @@
+# macOS
+.DS_Store
+
+# Secrets. Certificates and API keys are repository secrets.
+*.p8
+*.p12
+
+# https://github.com/github/gitignore/blob/main/Global/Xcode.gitignore
+
+## User settings
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+
+## Build products
+build/
+DerivedData/
+*.moved-aside
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+
+# https://github.com/github/gitignore/blob/main/Swift.gitignore
+
+## Obj-C/Swift specific
+*.hmap
+
+## App packaging
+*.ipa
+*.dSYM.zip
+*.dSYM
+Celeste.app
+Celeste.zip
+
+## Playgrounds
+timeline.xctimeline
+playground.xcworkspace
+
+# Swift Package Manager
+.build/
+.swiftpm

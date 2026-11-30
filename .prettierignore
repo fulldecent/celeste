@@ -1,0 +1,5 @@
+*.md
+*.pbxproj
+*.xcscheme
+*.xcworkspacedata
+CHANGELOG.md

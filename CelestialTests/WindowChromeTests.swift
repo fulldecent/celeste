@@ -1,0 +1,208 @@
+import AppKit
+import XCTest
+
+@testable import Celestial
+
+final class WindowChromeTests: XCTestCase {
+  func testUtilityChromeIsShorterThanANormalWindow() {
+    let content = NSRect(x: 0, y: 0, width: 320, height: 180)
+    let utility = ThumbnailPanel(contentRect: content, title: "Celeste", frameKey: "test")
+    let normal = NSWindow(
+      contentRect: content,
+      styleMask: [.titled, .closable, .miniaturizable, .resizable],
+      backing: .buffered,
+      defer: false
+    )
+    XCTAssertTrue(utility.styleMask.contains(.utilityWindow))
+    XCTAssertFalse(utility.hidesOnDeactivate)
+    XCTAssertFalse(utility.isReleasedWhenClosed)
+    let normalChrome = normal.frame.height - normal.contentLayoutRect.height
+    XCTAssertLessThan(utility.chromeHeight, normalChrome)
+  }
+
+  func testTheWindowDoesNotLockAnAspectRatio() {
+    let panel = ThumbnailPanel(
+      contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
+      title: "Celeste",
+      frameKey: "test"
+    )
+    XCTAssertEqual(panel.aspectRatio, .zero)
+    XCTAssertTrue(panel.styleMask.contains(.resizable))
+    XCTAssertTrue(panel.collectionBehavior.contains(.canJoinAllSpaces))
+    XCTAssertTrue(panel.collectionBehavior.contains(.stationary))
+    XCTAssertTrue(panel.collectionBehavior.contains(.fullScreenAuxiliary))
+    XCTAssertEqual(panel.contentMinSize.width, 180, accuracy: 0.1)
+    XCTAssertEqual(panel.contentMinSize.height, 100, accuracy: 0.1)
+    XCTAssertNotEqual(
+      panel.contentMinSize.width / panel.contentMinSize.height,
+      320.0 / 180.0,
+      accuracy: 0.01
+    )
+  }
+
+  func testMenusCarryTheDockOptions() {
+    let menu = NSApp.mainMenu
+    let titles = menu?.items.flatMap { item in
+      [item.title] + (item.submenu?.items.map(\.title) ?? [])
+    }
+    XCTAssertTrue(titles?.contains("Unified Window") == true)
+    XCTAssertTrue(titles?.contains("One Window per Screen") == true)
+    XCTAssertTrue(titles?.contains("Float on Top") == true)
+    XCTAssertTrue(titles?.contains("Enter Full Screen") == true)
+    XCTAssertTrue(titles?.contains("About Celeste") == true)
+    XCTAssertTrue(titles?.contains("Quit Celeste") == true)
+
+    let windowMenu = menu?.item(withTitle: "Window")?.submenu
+    XCTAssertTrue(windowMenu?.items.contains { $0.view is OpacitySliderView } == true)
+
+    let dock = (NSApp.delegate as? AppDelegate)?.applicationDockMenu(NSApp)
+    let dockTitles = dock?.items.map(\.title) ?? []
+    XCTAssertTrue(dockTitles.contains("Unified Window"))
+    XCTAssertTrue(dockTitles.contains("One Window per Screen"))
+    XCTAssertTrue(dockTitles.contains("Float on Top"))
+    XCTAssertTrue(dockTitles.contains("About Celeste"))
+    XCTAssertFalse(dockTitles.contains("Quit Celeste"))
+    XCTAssertTrue(dock?.items.contains { $0.view is OpacitySliderView } == true)
+  }
+
+  func testRightClickMenuIncludesQuitAndTheDockMenuDoesNot() {
+    let delegate = NSApp.delegate as! AppDelegate
+    let menu = delegate.settingsMenu(includingQuit: true)
+    let titles = menu.items.map(\.title)
+    XCTAssertTrue(titles.contains("Unified Window"))
+    XCTAssertTrue(titles.contains("One Window per Screen"))
+    XCTAssertTrue(titles.contains("Float on Top"))
+    XCTAssertTrue(titles.contains("About Celeste"))
+    XCTAssertTrue(titles.contains("Quit Celeste"))
+    XCTAssertTrue(menu.items.contains { $0.view is OpacitySliderView })
+    let dock = delegate.applicationDockMenu(NSApp)
+    XCTAssertFalse(dock?.items.map(\.title).contains("Quit Celeste") == true)
+    XCTAssertNotNil(menu.item(withTitle: "Label Size"))
+    XCTAssertNotNil(dock?.item(withTitle: "Label Size"))
+  }
+
+  func testRightClickMenuIncludesLabelSizeAndColor() {
+    let delegate = NSApp.delegate as! AppDelegate
+    let menu = delegate.settingsMenu(includingQuit: true)
+    let size = menu.item(withTitle: "Label Size")?.submenu
+    XCTAssertEqual(size?.items.map(\.title), ["Small", "Medium", "Large"])
+    XCTAssertEqual(size?.items.filter { $0.state == .on }.count, 1)
+    let color = menu.item(withTitle: "Label Color")?.submenu
+    XCTAssertEqual(color?.items.map(\.title), ["White", "Black", "Gray", "Select Color…"])
+    XCTAssertEqual(color?.items.filter { $0.state == .on }.count, 1)
+
+    let dock = delegate.applicationDockMenu(NSApp)
+    XCTAssertNotNil(dock?.item(withTitle: "Label Size")?.submenu)
+    XCTAssertNotNil(dock?.item(withTitle: "Label Color")?.submenu)
+
+    let windowMenu = NSApp.mainMenu?.item(withTitle: "Window")?.submenu
+    XCTAssertNil(windowMenu?.item(withTitle: "Label Size"))
+    XCTAssertNil(windowMenu?.item(withTitle: "Label Color"))
+  }
+
+  func testFloatOnTopMenuTogglesThePreference() {
+    let delegate = NSApp.delegate as! AppDelegate
+    let before = delegate.preferences.floatOnTop
+    delegate.toggleFloat(nil)
+    XCTAssertNotEqual(delegate.preferences.floatOnTop, before)
+    delegate.toggleFloat(nil)
+    XCTAssertEqual(delegate.preferences.floatOnTop, before)
+  }
+
+  func testFullScreenDropsTheBehaviorsThatBlockANewSpace() {
+    let panel = ThumbnailPanel(
+      contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
+      title: "Celeste",
+      frameKey: "test"
+    )
+    panel.beginFullScreenTransition()
+    XCTAssertFalse(panel.styleMask.contains(.utilityWindow))
+    XCTAssertFalse(panel.styleMask.contains(.nonactivatingPanel))
+    XCTAssertTrue(panel.collectionBehavior.contains(.fullScreenPrimary))
+    XCTAssertFalse(panel.collectionBehavior.contains(.canJoinAllSpaces))
+    XCTAssertFalse(panel.collectionBehavior.contains(.stationary))
+    XCTAssertEqual(boolFlag(panel, "canEnterFullScreenMode"), true)
+
+    panel.restoreFloatingChrome()
+    XCTAssertTrue(panel.styleMask.contains(.utilityWindow))
+    XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+    XCTAssertTrue(panel.collectionBehavior.contains(.canJoinAllSpaces))
+    XCTAssertTrue(panel.collectionBehavior.contains(.stationary))
+    XCTAssertTrue(panel.collectionBehavior.contains(.fullScreenAuxiliary))
+    XCTAssertFalse(panel.collectionBehavior.contains(.fullScreenPrimary))
+  }
+
+  func testASpaceWithoutAPhotographShowsAQuestionMark() {
+    XCTAssertEqual(
+      emptySpaceTooltip(hasImage: false),
+      "Switch to this Space to get the first screenshot"
+    )
+    XCTAssertNil(emptySpaceTooltip(hasImage: true))
+
+    let view = ThumbnailView(frame: NSRect(x: 0, y: 0, width: 240, height: 150))
+    view.appearance = NSAppearance(named: .aqua)
+    view.pictures = [
+      DeskPicture(
+        displayUUID: "display",
+        name: "Display",
+        frame: CGRect(x: 0, y: 0, width: 1600, height: 900),
+        spaceLabel: "Desktop 2",
+        spaceUUID: "space",
+        image: nil,
+        isCurrent: false
+      )
+    ]
+    let window = NSWindow(
+      contentRect: view.frame,
+      styleMask: [.borderless],
+      backing: .buffered,
+      defer: false
+    )
+    window.appearance = NSAppearance(named: .aqua)
+    window.contentView = view
+    view.layoutSubtreeIfNeeded()
+    window.displayIfNeeded()
+    guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+      XCTFail("The thumbnail view did not cache a bitmap")
+      return
+    }
+    view.cacheDisplay(in: view.bounds, to: rep)
+    let background = rep.colorAt(x: 1, y: 1)
+    var ink = 0
+    var samples = 0
+    for y in stride(from: 8, to: rep.pixelsHigh - 8, by: 2) {
+      for x in stride(from: 8, to: rep.pixelsWide - 8, by: 2) {
+        samples += 1
+        guard let color = rep.colorAt(x: x, y: y), let background else { continue }
+        if !sameColor(color, background) {
+          ink += 1
+        }
+      }
+    }
+    let fraction = Double(ink) / Double(max(samples, 1))
+    XCTAssertGreaterThan(fraction, 0.01)
+    XCTAssertLessThan(fraction, 0.35)
+  }
+}
+
+private func boolFlag(_ window: NSWindow, _ key: String) -> Bool {
+  if let number = window.value(forKey: key) as? NSNumber { return number.boolValue }
+  return window.value(forKey: key) as? Bool ?? false
+}
+
+private func sameColor(_ lhs: NSColor, _ rhs: NSColor) -> Bool {
+  guard let left = lhs.usingColorSpace(.sRGB), let right = rhs.usingColorSpace(.sRGB) else {
+    return false
+  }
+  var lr: CGFloat = 0
+  var lg: CGFloat = 0
+  var lb: CGFloat = 0
+  var la: CGFloat = 0
+  var rr: CGFloat = 0
+  var rg: CGFloat = 0
+  var rb: CGFloat = 0
+  var ra: CGFloat = 0
+  left.getRed(&lr, green: &lg, blue: &lb, alpha: &la)
+  right.getRed(&rr, green: &rg, blue: &rb, alpha: &ra)
+  return abs(lr - rr) < 0.04 && abs(lg - rg) < 0.04 && abs(lb - rb) < 0.04
+}
