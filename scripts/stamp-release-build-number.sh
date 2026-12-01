@@ -1,8 +1,7 @@
 #!/bin/bash
-# Finder Get Info shows CFBundleShortVersionString. The build number has to be
-# inside that string or the Version field stays at the marketing version.
-# Both version keys get the same text so the About panel does not append the
-# build a second time.
+# Finder Get Info shows CFBundleShortVersionString, so the build number is
+# included there. CFBundleVersion stays a plain integer. Sparkle compares that
+# integer, and the About panel appends it when it differs from the short string.
 #
 # Release advances BuildNumber.txt by one. Debug writes the current number and
 # leaves the file alone, so tests do not burn a number.
@@ -36,7 +35,7 @@ apply_version() {
   local number="$1"
   local visible="${marketing} (${number})"
   plutil -replace CFBundleShortVersionString -string "$visible" "$plist"
-  plutil -replace CFBundleVersion -string "$visible" "$plist"
+  plutil -replace CFBundleVersion -string "$number" "$plist"
   echo "Celeste version ${visible}"
 }
 

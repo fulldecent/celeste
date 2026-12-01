@@ -20,6 +20,11 @@ The notary credential is a team API key with the Developer role. An individual k
 - `APP_STORE_CONNECT_ISSUER_ID`
 - `DEVELOPER_ID_APPLICATION_P12` (base64 of the Developer ID Application `.p12`)
 - `DEVELOPER_ID_APPLICATION_P12_PASSWORD`
+- `SPARKLE_PRIVATE_KEY` (the EdDSA seed exported from the login keychain account `Celeste`)
+
+The Sparkle private key stays in the login keychain on this Mac. `sign_update` reads it from there for a local zip. The GitHub secret is only the copy the publish job uses. A password manager holds the same secret so a new Mac can import it. The public half is `SUPublicEDKey` in [Info.plist](Info.plist).
+
+Each published zip is an appcast item. `CFBundleVersion` is the plain build number Sparkle compares. Finder still shows the marketing version and that build, for example `1.1.0 (40)`. The feed is `https://github.com/fulldecent/celeste/releases/latest/download/appcast.xml`.
 
 A local build is [scripts/README.md](scripts/README.md).
 

@@ -8,7 +8,7 @@ Celeste keeps a small picture of every Space in one utility window. Click a pict
 
 ## Installation
 
-You need macOS 14 or later. Download [Celeste.zip](https://github.com/fulldecent/celeste/releases/latest) from the latest release, unzip it, and move `Celeste.app` into `/Applications`. The zip is signed with a Developer ID certificate and notarized. Open Celeste from Applications.
+You need macOS 14 or later. Download [Celeste.zip](https://github.com/fulldecent/celeste/releases/latest) from the latest release, unzip it, and move `Celeste.app` into `/Applications`. The zip is signed with a Developer ID certificate and notarized. Open Celeste from Applications. Celeste checks that release for a newer build. Celeste → Check for Updates… looks immediately. A copy that does not yet contain that command stays on the version you installed.
 
 The first launch opens one window with two cards. The card titled “Read the screen” is required. Celeste photographs each display, so that permission has to be on. Choose Allow Screen Recording, quit Celeste, and open it again. macOS records Screen Recording against the app's code signature. A rebuild that changes the signature is a different app to that database, and the prompt comes back. The setting lives in System Settings → Privacy & Security → Screen Recording. The card titled “Control the screen” is optional. Turning Screen Recording on leaves that window open. Choose Allow Control to let a click switch Spaces, or choose Skip, and only then do the thumbnails show. A wide window puts the required card on the left. A tall window puts it on top. Turning Screen Recording off later clears that setup, and both cards come back. Closing the window does not finish the setup. Click the Dock icon and it opens again.
 

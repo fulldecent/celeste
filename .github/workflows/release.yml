@@ -131,6 +131,24 @@ jobs:
           mkdir dist
           mv Celeste.zip dist/
 
+      - name: Sign the update and write the appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          TAG: ${{ needs.propose.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SPARKLE_PRIVATE_KEY}" ]; then
+            echo "SPARKLE_PRIVATE_KEY is not set" >&2
+            exit 1
+          fi
+          curl -fsSL -o "$RUNNER_TEMP/Sparkle.tar.xz" \
+            https://github.com/sparkle-project/Sparkle/releases/download/2.10.1/Sparkle-2.10.1.tar.xz
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          tar -xJf "$RUNNER_TEMP/Sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
+          export SPARKLE_SIGN_UPDATE="$RUNNER_TEMP/sparkle/bin/sign_update"
+          chmod +x "$SPARKLE_SIGN_UPDATE"
+          ./scripts/write-appcast.sh
+
       - name: Attest the build
         id: attest
         uses: actions/attest@v4

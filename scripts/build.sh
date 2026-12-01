@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sign with Developer ID, notarize, staple, and write Celeste.zip.
-# Finder Get Info shows CFBundleShortVersionString. The stamp script puts the
-# build number in that string, so the check below allows "1.0.0 (12)".
+# Finder Get Info shows CFBundleShortVersionString, for example "1.0.2 (12)".
+# CFBundleVersion is the plain integer Sparkle compares.
 
 set -euo pipefail
 
@@ -23,22 +23,29 @@ xcodebuild \
 
 short=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
 bundle_version=$(plutil -extract CFBundleVersion raw -o - "$app/Contents/Info.plist")
-if [ "$short" != "$bundle_version" ]; then
-  echo "CFBundleShortVersionString $short does not match CFBundleVersion $bundle_version" >&2
-  exit 1
-fi
 case "$short" in
-  "$version"|"$version ("*) ;;
+  "$version ($bundle_version)") ;;
   *)
-    echo "built version $short does not start with VERSION $version" >&2
+    echo "built version $short is not $version ($bundle_version)" >&2
     exit 1
     ;;
 esac
+if ! [[ "$bundle_version" =~ ^[0-9]+$ ]]; then
+  echo "CFBundleVersion $bundle_version is not an integer" >&2
+  exit 1
+fi
 
 echo "Signing with: $SIGNING_IDENTITY"
 # Xcode's Release identity is ad-hoc. Notarization needs a Developer ID
-# signature, a timestamp, and no get-task-allow entitlement.
-codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$app"
+# signature, a timestamp, and no get-task-allow entitlement. Nested Sparkle
+# bundles are signed before the app so the outer signature covers them.
+sign_item() {
+  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$1"
+}
+while IFS= read -r bundle; do
+  sign_item "$bundle"
+done < <(find "$app/Contents" \( -name '*.xpc' -o -name '*.app' -o -name '*.framework' \) -print | awk '{ print length($0) "\t" $0 }' | sort -nr | cut -f2-)
+sign_item "$app"
 codesign --verify --strict --verbose=2 "$app"
 if codesign -d --entitlements :- "$app" 2>/dev/null | grep -q get-task-allow; then
   echo "signature still has get-task-allow" >&2

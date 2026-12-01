@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Sparkle
 import os
 
 @main
@@ -28,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var lastLayoutSignature = ""
   private var captureInFlight = false
   private var lastCaptureScheduled = Date.distantPast
+  private var updaterController: SPUStandardUpdaterController?
   private var unifiedItem: NSMenuItem?
   private var perScreenItem: NSMenuItem?
   private var floatItem: NSMenuItem?
@@ -53,6 +55,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     coordinator.onSkipControl = { [weak self] in
       self?.skipControl()
     }
+    updaterController = SPUStandardUpdaterController(
+      startingUpdater: !runningUnderTests,
+      updaterDelegate: nil,
+      userDriverDelegate: nil
+    )
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -197,6 +204,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
     }
     menu.addItem(.separator())
+    let updates = menu.addItem(
+      withTitle: "Check for Updates…",
+      action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+      keyEquivalent: ""
+    )
+    updates.target = updaterController
     let about = menu.addItem(
       withTitle: "About Celeste", action: #selector(showAbout(_:)), keyEquivalent: "")
     about.target = self
@@ -327,6 +340,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let appItem = NSMenuItem(title: "Celeste", action: nil, keyEquivalent: "")
     let appMenu = NSMenu(title: "Celeste")
     appMenu.addItem(withTitle: "About Celeste", action: #selector(showAbout(_:)), keyEquivalent: "")
+    let updates = appMenu.addItem(
+      withTitle: "Check for Updates…",
+      action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+      keyEquivalent: ""
+    )
+    updates.target = updaterController
     appMenu.addItem(.separator())
     appMenu.addItem(
       withTitle: "Hide Celeste", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")

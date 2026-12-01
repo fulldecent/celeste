@@ -19,7 +19,11 @@
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION) ($(CURRENT_PROJECT_VERSION))</string>
 	<key>CFBundleVersion</key>
-	<string>$(MARKETING_VERSION) ($(CURRENT_PROJECT_VERSION))</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/fulldecent/celeste/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>rNikkfjQW+LENvRQhQ2W4A2oVotPHelkaj5nv1IXmOg=</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
