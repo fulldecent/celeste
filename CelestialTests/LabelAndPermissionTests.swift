@@ -26,6 +26,45 @@ final class LabelAndPermissionTests: XCTestCase {
     XCTAssertEqual(stored.blue, 0.6, accuracy: 0.01)
   }
 
+  func testWelcomeCardsStayLightWhenTheWindowIsDark() {
+    let previous = NSApp.appearance
+    NSApp.appearance = NSAppearance(named: .darkAqua)
+    defer { NSApp.appearance = previous }
+    let view = PermissionSetupView(frame: NSRect(x: 0, y: 0, width: 720, height: 420))
+    view.apply(
+      PermissionSetupState(
+        screenRecordingGranted: false, controlGranted: false, controlSkipped: false))
+    view.layoutSubtreeIfNeeded()
+
+    XCTAssertEqual(NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]), .darkAqua)
+    XCTAssertEqual(view.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]), .aqua)
+    for card in view.subviews {
+      XCTAssertEqual(card.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]), .aqua)
+      let fill = compositedCardFill(card)
+      let fillLuminance = luminance(of: fill)
+      XCTAssertGreaterThan(fillLuminance, 0.72, "card fill \(fillLuminance)")
+      var sawText = false
+      func walk(_ candidate: NSView) {
+        if let field = candidate as? NSTextField, !field.isHidden, !field.stringValue.isEmpty {
+          let ink = luminance(of: resolvedColor(field.textColor ?? .labelColor, in: field))
+          XCTAssertLessThan(ink, 0.35, field.stringValue)
+          sawText = true
+        }
+        if let icon = candidate as? NSImageView, !icon.isHidden, let tint = icon.contentTintColor {
+          XCTAssertLessThan(luminance(of: resolvedColor(tint, in: icon)), 0.45)
+        }
+        if let button = candidate as? NSButton, !button.isHidden {
+          XCTAssertEqual(button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]), .aqua)
+        }
+        for subview in candidate.subviews {
+          walk(subview)
+        }
+      }
+      walk(card)
+      XCTAssertTrue(sawText)
+    }
+  }
+
   func testTheWelcomeWindowStaysWhiteWhenThumbnailsAreBlack() {
     let suite = "CelestialTests.welcome.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
@@ -232,6 +271,38 @@ final class LabelAndPermissionTests: XCTestCase {
     XCTAssertTrue(skipped[0].isEnabled)
     XCTAssertTrue(skipped[1].isEnabled)
     XCTAssertFalse(skipped[2].isEnabled)
+  }
+
+  private func luminance(of color: NSColor) -> CGFloat {
+    let parts = srgbComponents(of: color)
+    return (0.2126 * parts.red) + (0.7152 * parts.green) + (0.0722 * parts.blue)
+  }
+
+  private func resolvedColor(_ color: NSColor, in view: NSView) -> NSColor {
+    var resolved = color
+    view.effectiveAppearance.performAsCurrentDrawingAppearance {
+      resolved = color.usingColorSpace(.sRGB) ?? color
+    }
+    return resolved
+  }
+
+  /// The required card stores a translucent accent. Composite it on the white field.
+  private func compositedCardFill(_ card: NSView) -> NSColor {
+    guard let layerColor = card.layer?.backgroundColor else { return .black }
+    let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    let converted =
+      layerColor.converted(to: space, intent: .defaultIntent, options: nil) ?? layerColor
+    let parts = converted.components ?? [0, 0, 0, 1]
+    let red = parts.indices.contains(0) ? parts[0] : 0
+    let green = parts.indices.contains(1) ? parts[1] : red
+    let blue = parts.indices.contains(2) ? parts[2] : red
+    let alpha = converted.alpha
+    return NSColor(
+      srgbRed: red * alpha + (1 - alpha),
+      green: green * alpha + (1 - alpha),
+      blue: blue * alpha + (1 - alpha),
+      alpha: 1
+    )
   }
 
   private func buttons(in view: NSView) -> [NSButton] {

@@ -40,7 +40,7 @@ The Dock icon's menu has the same choices. The menu bar menus are there when Cel
 - **Float on Top.** On uses `NSWindow.Level.floating`. Off uses `NSWindow.Level.normal`.
 - **Enter Full Screen.** The same command as Window → Enter Full Screen. The thin window does not take the menu bar, so the command is on this menu and the Dock menu as well. It is Exit Full Screen while the window is the full-screen Space.
 - **Label Size.** Small, Medium, or Large, on the right-click menu and the Dock menu. Small is 11 pt. Medium is 16 pt. Large is 22 pt. The name hides when the cell is too short for the size you picked.
-- **Background Color.** White, Black, Gray, or Select Color…, on the same two menus. White is the field behind the thumbnails. Select Color… opens the color panel. The welcome cards stay on a white field, so their text stays readable.
+- **Background Color.** White, Black, Gray, or Select Color…, on the same two menus. White is the field behind the thumbnails. Select Color… opens the color panel. The welcome cards stay on a white field, in the light appearance, so their text stays readable when the thumbnails are black and when macOS is dark.
 - **Displays.** On those same menus, and only when more than one display is attached. Each display is its own check item. Unchecking a display drops it from the window. The last display that is still checked stays on.
 - **About Celeste.**
 - **Quit Celeste.** On the right-click menu. The Dock menu does not add Quit. The Dock already has one. That is the contract of [`applicationDockMenu(_:)`](https://developer.apple.com/documentation/appkit/nsapplicationdelegate/applicationdockmenu(_:)).

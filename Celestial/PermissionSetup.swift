@@ -97,6 +97,10 @@ final class PermissionSetupView: NSView {
 
   override init(frame frameRect: NSRect) {
     super.init(frame: frameRect)
+    // The field behind these cards is white, including when the thumbnail
+    // background is black and when macOS is dark. Light appearance keeps the
+    // label, the icon, the buttons, and the card fill on that white.
+    appearance = NSAppearance(named: .aqua)
     readCard.buttons[0].target = self
     readCard.buttons[0].action = #selector(allowRead)
     controlCard.buttons[0].target = self
@@ -182,6 +186,7 @@ private final class PermissionCard: NSView {
       return button
     }
     super.init(frame: .zero)
+    appearance = NSAppearance(named: .aqua)
     wantsLayer = true
     clipsToBounds = true
     layer?.cornerRadius = 14
