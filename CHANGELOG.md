@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/fulldecent/celeste/compare/1.0.1...1.1.0) (2026-12-01)
+
+
+### Features
+
+* check GitHub releases for updates ([0ab6671](https://github.com/fulldecent/celeste/commit/0ab66710a39664c96fc343e8e0e0e9181a278917))
+
 ## [1.0.1](https://github.com/fulldecent/celeste/compare/1.0.0...1.0.1) (2026-11-30)
 
 
