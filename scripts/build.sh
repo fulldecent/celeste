@@ -37,11 +37,14 @@ fi
 
 echo "Signing with: $SIGNING_IDENTITY"
 # Xcode's Release identity is ad-hoc. Notarization needs a Developer ID
-# signature, a timestamp, and no get-task-allow entitlement. Nested Sparkle
-# bundles are signed before the app so the outer signature covers them.
+# signature and a timestamp on every Mach-O, including Sparkle's Autoupdate
+# helper. Sign the helper first, then the bundles from the inside out.
 sign_item() {
   codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$1"
 }
+while IFS= read -r helper; do
+  sign_item "$helper"
+done < <(find "$app/Contents" -type f -name Autoupdate)
 while IFS= read -r bundle; do
   sign_item "$bundle"
 done < <(find "$app/Contents" \( -name '*.xpc' -o -name '*.app' -o -name '*.framework' \) -print | awk '{ print length($0) "\t" $0 }' | sort -nr | cut -f2-)
@@ -58,17 +61,28 @@ echo "Submitting for notarization..."
 # This machine uses the notarytool keychain profile AC_PASSWORD.
 # GitHub Actions sets the team API key variables instead.
 # An individual key cannot call notarytool.
+notary_log=$(mktemp)
+set +e
 if [ -n "${APP_STORE_CONNECT_KEY_PATH:-}" ]; then
   xcrun notarytool submit "$root/Celeste.zip" \
     --key "$APP_STORE_CONNECT_KEY_PATH" \
     --key-id "$APP_STORE_CONNECT_KEY_ID" \
     --issuer "$APP_STORE_CONNECT_ISSUER_ID" \
-    --wait
+    --wait | tee "$notary_log"
+  notary_status=${PIPESTATUS[0]}
 else
   xcrun notarytool submit "$root/Celeste.zip" \
     --keychain-profile "${KEYCHAIN_PROFILE:-AC_PASSWORD}" \
-    --wait
+    --wait | tee "$notary_log"
+  notary_status=${PIPESTATUS[0]}
 fi
+set -e
+if [ "$notary_status" -ne 0 ] || grep -q "status: Invalid" "$notary_log"; then
+  echo "notarization was rejected" >&2
+  rm -f "$notary_log"
+  exit 1
+fi
+rm -f "$notary_log"
 
 echo "Stapling notarization ticket..."
 xcrun stapler staple "$app"
