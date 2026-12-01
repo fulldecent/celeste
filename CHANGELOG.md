@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/fulldecent/celeste/compare/1.1.0...1.1.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* sign Sparkle's Autoupdate helper for notarization ([84b53e3](https://github.com/fulldecent/celeste/commit/84b53e32dc7f6e43e64af0547aa6d2619596b557))
+
 ## [1.1.0](https://github.com/fulldecent/celeste/compare/1.0.1...1.1.0) (2026-12-01)
 
 
