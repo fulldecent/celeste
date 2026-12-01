@@ -55,6 +55,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     coordinator.onSkipControl = { [weak self] in
       self?.skipControl()
     }
+    coordinator.onUserClosedWindow = { [weak self] in
+      guard let self, !self.runningUnderTests else { return }
+      DispatchQueue.main.async {
+        NSApp.terminate(nil)
+      }
+    }
     updaterController = SPUStandardUpdaterController(
       startingUpdater: !runningUnderTests,
       updaterDelegate: nil,

@@ -19,12 +19,18 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 
   var isShowingPermission: Bool { showingPermission }
 
+  var openPanels: [ThumbnailPanel] { panels }
+
   /// The thumbnail asks for this when a caption edit ends. The first string
   /// is the Space uuid. The second is the typed name, or empty to clear it.
   var onSpaceRename: ((String, String) -> Void)?
   var onAllowScreenRecording: (() -> Void)?
   var onAllowControl: (() -> Void)?
   var onSkipControl: (() -> Void)?
+  /// The user closed the last window. The app quits. An internal rebuild
+  /// closes panels too, and that close does not call this.
+  var onUserClosedWindow: (() -> Void)?
+  private var didRequestQuit = false
 
   init(preferences: Preferences) {
     self.preferences = preferences
@@ -59,8 +65,8 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     applyChrome()
   }
 
-  /// The minute timer uses this. Closing the permission window stays closed
-  /// until the user clicks the Dock icon.
+  /// The minute timer uses this. Closing the welcome window quits, so a
+  /// refresh in the moment before quit must not open it again.
   func showPermissionIfNeeded(_ state: PermissionSetupState) {
     guard !userDismissedPermission else { return }
     showPermissionSetup(state)
@@ -148,12 +154,18 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     guard let panel = notification.object as? ThumbnailPanel else { return }
+    let userClose = !rebuilding
     if panel.frameKey == Self.permissionKey {
       userDismissedPermission = true
-    } else if !rebuilding {
+    } else if userClose {
       dismissedFrameKeys.insert(panel.frameKey)
     }
     panels.removeAll { $0 === panel }
+    // One window per screen can close a single display and leave the others.
+    // The last close quits. A rebuild closes every panel and must not quit.
+    guard userClose, panels.isEmpty, !didRequestQuit else { return }
+    didRequestQuit = true
+    onUserClosedWindow?()
   }
 
   private static let permissionKey = "permission"
@@ -197,6 +209,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 
   private func rebuild(_ pictures: [DeskPicture], arrangement: WindowArrangement, permission: Bool)
   {
+    didRequestQuit = false
     let existing = panels
     rebuilding = true
     for panel in existing {

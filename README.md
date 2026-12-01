@@ -10,7 +10,7 @@ Celeste keeps a small picture of every Space in one utility window. Click a pict
 
 You need macOS 14 or later. Download [Celeste.zip](https://github.com/fulldecent/celeste/releases/latest) from the latest release, unzip it, and move `Celeste.app` into `/Applications`. The zip is signed with a Developer ID certificate and notarized. Open Celeste from Applications. Celeste checks that release for a newer build. Celeste → Check for Updates… looks immediately. A copy that does not yet contain that command stays on the version you installed.
 
-The first launch opens one window with two cards. The card titled “Read the screen” is required. Celeste photographs each display, so that permission has to be on. Choose Allow Screen Recording, quit Celeste, and open it again. macOS records Screen Recording against the app's code signature. A rebuild that changes the signature is a different app to that database, and the prompt comes back. The setting lives in System Settings → Privacy & Security → Screen Recording. The card titled “Control the screen” is optional. Turning Screen Recording on leaves that window open. Choose Allow Control to let a click switch Spaces, or choose Skip, and only then do the thumbnails show. A wide window puts the required card on the left. A tall window puts it on top. Turning Screen Recording off later clears that setup, and both cards come back. Closing the window does not finish the setup. Click the Dock icon and it opens again.
+The first launch opens one window with two cards. The card titled “Read the screen” is required. Celeste photographs each display, so that permission has to be on. Choose Allow Screen Recording, quit Celeste, and open it again. macOS records Screen Recording against the app's code signature. A rebuild that changes the signature is a different app to that database, and the prompt comes back. The setting lives in System Settings → Privacy & Security → Screen Recording. The card titled “Control the screen” is optional. Turning Screen Recording on leaves that window open. Choose Allow Control to let a click switch Spaces, or choose Skip, and only then do the thumbnails show. A wide window puts the required card on the left. A tall window puts it on top. Turning Screen Recording off later clears that setup, and both cards come back. Closing the window quits Celeste. The setup is still unfinished, so the next launch opens these cards again.
 
 ## The window
 
@@ -26,7 +26,7 @@ In the unified window, each display is its own group. Displays that sit one abov
 
 The window joins every Space (`canJoinAllSpaces`) and stays on its display while you switch. Clicking it does not take focus from the app you are typing in, and it does not take the menu bar. Right-click inside the window for the settings.
 
-Closing the window leaves Celeste running. Click the Dock icon to open it again.
+Closing the last window quits Celeste. With one window per screen, a window that is still open keeps the app running.
 
 ## Menus
 

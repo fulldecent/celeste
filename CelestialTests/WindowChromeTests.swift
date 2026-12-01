@@ -20,6 +20,35 @@ final class WindowChromeTests: XCTestCase {
     XCTAssertLessThan(utility.chromeHeight, normalChrome)
   }
 
+  func testClosingTheLastWindowAsksToQuit() {
+    let suite = "CelestialTests.close.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let preferences = Preferences(defaults: defaults)
+    preferences.register()
+    preferences.arrangement = .perScreen
+    let coordinator = WindowCoordinator(preferences: preferences)
+    var quits = 0
+    coordinator.onUserClosedWindow = { quits += 1 }
+    coordinator.show(pictures: [
+      samplePicture(display: "A", origin: CGPoint(x: 0, y: 0)),
+      samplePicture(display: "B", origin: CGPoint(x: 2000, y: 0)),
+    ])
+    let open = coordinator.openPanels
+    XCTAssertEqual(open.count, 2)
+    open[0].close()
+    XCTAssertEqual(quits, 0)
+    open[1].close()
+    XCTAssertEqual(quits, 1)
+
+    quits = 0
+    coordinator.showPermissionSetup(
+      PermissionSetupState(
+        screenRecordingGranted: false, controlGranted: false, controlSkipped: false))
+    coordinator.openPanels.forEach { $0.close() }
+    XCTAssertEqual(quits, 1)
+  }
+
   func testTheWindowDoesNotLockAnAspectRatio() {
     let panel = ThumbnailPanel(
       contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
@@ -37,6 +66,19 @@ final class WindowChromeTests: XCTestCase {
       panel.contentMinSize.width / panel.contentMinSize.height,
       320.0 / 180.0,
       accuracy: 0.01
+    )
+  }
+
+  private func samplePicture(display: String, origin: CGPoint) -> DeskPicture {
+    DeskPicture(
+      displayUUID: display,
+      name: display,
+      frame: CGRect(x: 0, y: 0, width: 800, height: 500),
+      spaceLabel: "Desktop 1",
+      spaceUUID: "space-\(display)",
+      image: nil,
+      isCurrent: true,
+      displayOrigin: origin
     )
   }
 
