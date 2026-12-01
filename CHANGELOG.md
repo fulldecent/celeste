@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.2](https://github.com/fulldecent/celeste/compare/1.1.1...1.1.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* keep the welcome cards readable in dark mode ([778f796](https://github.com/fulldecent/celeste/commit/778f7962369e3ebf122db8c62de11798e5dd9472))
+* quit when the last window closes ([51fe986](https://github.com/fulldecent/celeste/commit/51fe98679bb08d87540b1c41d67362e3a886d0fa))
+
 ## [1.1.1](https://github.com/fulldecent/celeste/compare/1.1.0...1.1.1) (2026-12-01)
 
 
