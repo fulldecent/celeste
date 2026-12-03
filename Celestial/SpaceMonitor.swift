@@ -33,7 +33,7 @@ struct DeskPicture {
   var image: CGImage?
   var isCurrent: Bool
   /// The display's origin in the global screen space. `.zero` when the
-  /// picture was built without a screen, which keeps the groups stacked.
+  /// picture was built without a screen.
   var displayOrigin: CGPoint = .zero
 
   func caption(includingName: Bool) -> String {
