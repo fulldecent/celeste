@@ -369,7 +369,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2; /* x-release-please-version */
+				MARKETING_VERSION = 1.2.0; /* x-release-please-version */
 				PRODUCT_BUNDLE_IDENTIFIER = com.williamentriken.celeste;
 				PRODUCT_MODULE_NAME = Celestial;
 				PRODUCT_NAME = Celeste;
@@ -398,7 +398,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2; /* x-release-please-version */
+				MARKETING_VERSION = 1.2.0; /* x-release-please-version */
 				PRODUCT_BUNDLE_IDENTIFIER = com.williamentriken.celeste;
 				PRODUCT_MODULE_NAME = Celestial;
 				PRODUCT_NAME = Celeste;
@@ -423,7 +423,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2; /* x-release-please-version */
+				MARKETING_VERSION = 1.2.0; /* x-release-please-version */
 				PRODUCT_BUNDLE_IDENTIFIER = com.williamentriken.celeste.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -448,7 +448,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2; /* x-release-please-version */
+				MARKETING_VERSION = 1.2.0; /* x-release-please-version */
 				PRODUCT_BUNDLE_IDENTIFIER = com.williamentriken.celeste.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

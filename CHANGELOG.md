@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/fulldecent/celeste/compare/1.1.2...1.2.0) (2026-12-03)
+
+
+### Features
+
+* put displays in a row when that makes the cells larger ([a25a95d](https://github.com/fulldecent/celeste/commit/a25a95d791e32f407c66dc640507efd78ee3716e))
+* put displays in a row when that makes the cells larger ([a121f2f](https://github.com/fulldecent/celeste/commit/a121f2f5457f1e2b8995fe95303b77b787c360b0))
+
 ## [1.1.2](https://github.com/fulldecent/celeste/compare/1.1.1...1.1.2) (2026-12-01)
 
 
