@@ -33,7 +33,7 @@ final class SpaceSwitchTests: XCTestCase {
       picture("L", display: "L", x: 0, y: 0, width: 200, height: 100, current: true),
       picture("U", display: "U", x: 0, y: 100, width: 300, height: 150, current: true),
     ]
-    let view = CGSize(width: 1000, height: 500)
+    let view = CGSize(width: 800, height: 600)
     let slots = pictureSlots(for: pictures, viewSize: view)
     XCTAssertGreaterThan(slots[1].minY, slots[0].maxY)
     XCTAssertEqual(slots[0].width / slots[0].height, 2, accuracy: 0.02)
@@ -106,7 +106,7 @@ final class SpaceSwitchTests: XCTestCase {
       picture("L2", display: "L", x: 200, y: 0, width: 200, height: 100, current: false),
       picture("U1", display: "U", x: 0, y: 100, width: 300, height: 150, current: true),
     ]
-    let view = CGSize(width: 1000, height: 500)
+    let view = CGSize(width: 900, height: 560)
     let slots = pictureSlots(for: pictures, viewSize: view)
     XCTAssertEqual(slots[0].minY, slots[1].minY, accuracy: 0.5)
     XCTAssertLessThan(slots[0].maxX, slots[1].minX)
@@ -123,10 +123,15 @@ final class SpaceSwitchTests: XCTestCase {
       picture("L1", display: "L", x: 0, y: 0, width: 200, height: 100, current: true),
       picture("U1", display: "U", x: 0, y: 100, width: 200, height: 100, current: true),
     ]
-    let lines = displaySeparators(for: pictures, viewSize: CGSize(width: 800, height: 500))
+    let view = CGSize(width: 800, height: 500)
+    let lines = displaySeparators(for: pictures, viewSize: view)
     XCTAssertEqual(lines.count, 1)
     XCTAssertFalse(lines[0].isVertical)
-    XCTAssertGreaterThan(lines[0].rect.width, lines[0].rect.height)
+    XCTAssertEqual(lines[0].rect.minX, 0, accuracy: 0.5)
+    XCTAssertEqual(lines[0].rect.maxX, view.width, accuracy: 0.5)
+    let slots = pictureSlots(for: pictures, viewSize: view)
+    XCTAssertGreaterThan(lines[0].rect.midY, slots[0].maxY)
+    XCTAssertLessThan(lines[0].rect.midY, slots[1].minY)
   }
 
   func testSideBySideMonitorsGetAVerticalLine() {
@@ -141,7 +146,71 @@ final class SpaceSwitchTests: XCTestCase {
     let lines = displaySeparators(for: [left, right], viewSize: view)
     XCTAssertEqual(lines.count, 1)
     XCTAssertTrue(lines[0].isVertical)
-    XCTAssertGreaterThan(lines[0].rect.height, lines[0].rect.width)
+    XCTAssertEqual(lines[0].rect.minY, 0, accuracy: 0.5)
+    XCTAssertEqual(lines[0].rect.maxY, view.height, accuracy: 0.5)
+    XCTAssertGreaterThan(lines[0].rect.minX, slots[0].maxX)
+    XCTAssertLessThan(lines[0].rect.maxX, slots[1].minX)
+  }
+
+  func testAWideWindowPutsStackedDisplaysInARow() {
+    var lower = picture("L", display: "L", x: 0, y: 0, width: 200, height: 100, current: true)
+    var upper = picture("U", display: "U", x: 0, y: 100, width: 300, height: 150, current: true)
+    lower.displayOrigin = CGPoint(x: 0, y: 0)
+    upper.displayOrigin = CGPoint(x: 0, y: 900)
+    let view = CGSize(width: 1000, height: 500)
+    let slots = pictureSlots(for: [lower, upper], viewSize: view)
+    XCTAssertLessThan(slots[0].maxX, slots[1].minX)
+    XCTAssertEqual(slots[1].width / slots[0].width, 1.5, accuracy: 0.02)
+    XCTAssertGreaterThan(slots[0].height, 188)
+    for slot in slots {
+      assertInside(slot, view: view)
+    }
+    let lines = displaySeparators(for: [lower, upper], viewSize: view)
+    XCTAssertEqual(lines.count, 1)
+    XCTAssertTrue(lines[0].isVertical)
+    XCTAssertEqual(lines[0].rect.minY, 0, accuracy: 0.5)
+    XCTAssertEqual(lines[0].rect.maxY, view.height, accuracy: 0.5)
+  }
+
+  func testATallWindowStacksDisplaysThatSitSideBySide() {
+    var left = picture("L", display: "L", x: 0, y: 0, width: 200, height: 100, current: true)
+    var right = picture("R", display: "R", x: 0, y: 0, width: 200, height: 100, current: true)
+    left.displayOrigin = CGPoint(x: 0, y: 0)
+    right.displayOrigin = CGPoint(x: 1920, y: 0)
+    let view = CGSize(width: 400, height: 800)
+    let slots = pictureSlots(for: [left, right], viewSize: view)
+    XCTAssertGreaterThan(slots[1].minY, slots[0].maxY)
+    XCTAssertEqual(slots[0].minX, slots[1].minX, accuracy: 0.5)
+    for slot in slots {
+      assertInside(slot, view: view)
+    }
+    let lines = displaySeparators(for: [left, right], viewSize: view)
+    XCTAssertEqual(lines.count, 1)
+    XCTAssertFalse(lines[0].isVertical)
+    XCTAssertEqual(lines[0].rect.minX, 0, accuracy: 0.5)
+    XCTAssertEqual(lines[0].rect.maxX, view.width, accuracy: 0.5)
+    XCTAssertGreaterThan(lines[0].rect.midY, slots[0].maxY)
+    XCTAssertLessThan(lines[0].rect.midY, slots[1].minY)
+  }
+
+  func testAWideWindowKeepsABusyDisplayBesideItsNeighbor() {
+    let pictures =
+      (0..<4).map { index in
+        picture(
+          "A\(index)", display: "A", x: CGFloat(index) * 200, y: 0, width: 200, height: 100,
+          current: index == 0)
+      } + [picture("B", display: "B", x: 0, y: 0, width: 200, height: 100, current: true)]
+    let view = CGSize(width: 900, height: 400)
+    let slots = pictureSlots(for: pictures, viewSize: view)
+    let neighbor = slots[4]
+    let groupMaxX = slots.prefix(4).map(\.maxX).max() ?? 0
+    XCTAssertLessThan(groupMaxX, neighbor.minX)
+    XCTAssertEqual(slots[0].minY, slots[1].minY, accuracy: 0.5)
+    XCTAssertGreaterThan(slots[0].minY, slots[2].maxY)
+    XCTAssertEqual(slots[0].minX, slots[2].minX, accuracy: 0.5)
+    for slot in slots {
+      assertInside(slot, view: view)
+    }
   }
 
   func testOneMonitorHasNoSeparator() {
