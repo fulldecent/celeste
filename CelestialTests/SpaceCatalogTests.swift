@@ -62,6 +62,41 @@ final class SpaceCatalogTests: XCTestCase {
     )
   }
 
+  func testCloseStopsWhenTheDesktopBecomesTheLastOne() {
+    let screen = AttachedScreen(
+      uuid: "D", isPrimary: true, name: "Built-in",
+      frame: CGRect(x: 0, y: 0, width: 200, height: 100), scale: 2, displayID: 1)
+    let first = ParsedSpace(uuid: "A", managedID: 1, id64: 11, type: 0)
+    let second = ParsedSpace(uuid: "B", managedID: 2, id64: 12, type: 0)
+    let two = SpaceSnapshot(
+      screens: [screen],
+      displays: [
+        ParsedDisplay(
+          identifier: "D", spaces: [first, second], current: second, label: "Desktop 2")
+      ]
+    )
+    XCTAssertEqual(closeDecision(uuid: "B", snapshot: two), .destroy(12))
+    let one = SpaceSnapshot(
+      screens: [screen],
+      displays: [
+        ParsedDisplay(identifier: "D", spaces: [second], current: second, label: "Desktop 1")
+      ]
+    )
+    XCTAssertEqual(closeDecision(uuid: "B", snapshot: one), .stop)
+    let unnamed = ParsedSpace(uuid: "B", managedID: 2, id64: 0, type: 0)
+    let noID = SpaceSnapshot(
+      screens: [screen],
+      displays: [
+        ParsedDisplay(
+          identifier: "D", spaces: [first, unnamed], current: unnamed, label: "Desktop 2")
+      ]
+    )
+    XCTAssertEqual(closeDecision(uuid: "B", snapshot: noID), .accessibilityOnly)
+    XCTAssertFalse(shouldCloseMissionControl(openedByUs: true, stillOpen: false))
+    XCTAssertFalse(shouldCloseMissionControl(openedByUs: false, stillOpen: true))
+    XCTAssertTrue(shouldCloseMissionControl(openedByUs: true, stillOpen: true))
+  }
+
   func testADifferentDisplayIsNotAStandIn() {
     XCTAssertEqual(
       missionControlDisplayIndex(requestedID: 2, axDisplayIDs: [1, 2], attachedIDs: [1, 2]),

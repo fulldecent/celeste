@@ -43,13 +43,17 @@ enum SpaceActions {
   }
 
   static func closeDesktop(uuid: String) {
-    let snapshot = SpaceMonitor.snapshot()
-    guard let found = spaceOnDisplay(uuid: uuid, snapshot: snapshot),
-      canCloseSpace(found.space, on: found.display)
-    else { return }
+    guard closeDecision(uuid: uuid, snapshot: SpaceMonitor.snapshot()) != .stop else { return }
     guard confirmClose() else { return }
-    if found.space.id64 > 0 {
-      _ = SkyLightSpaces.destroySpace(id: UInt64(found.space.id64))
+    // The alert can stay open while the other desktop goes away. The id from
+    // before the alert would then destroy the last desktop.
+    switch closeDecision(uuid: uuid, snapshot: SpaceMonitor.snapshot()) {
+    case .stop:
+      return
+    case .accessibilityOnly:
+      break
+    case .destroy(let id):
+      _ = SkyLightSpaces.destroySpace(id: id)
     }
     watchUntilGone(uuid: uuid, attempts: 4) {
       guard AXIsProcessTrusted() else {
@@ -138,12 +142,12 @@ private enum MissionControl {
     if !alreadyOpen { toggle() }
     waitForDisplay(displayID, attempts: 20) { matched in
       guard matched != nil else {
-        if !alreadyOpen { toggle() }
+        closeIfWeOpenedIt(openedByUs: !alreadyOpen)
         return
       }
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
         guard let settled = match(displayID, in: displays()) else {
-          if !alreadyOpen { toggle() }
+          closeIfWeOpenedIt(openedByUs: !alreadyOpen)
           return
         }
         action(settled)
@@ -151,10 +155,19 @@ private enum MissionControl {
         // to apply it before the toggle that closes the view.
         guard !alreadyOpen else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-          toggle()
+          closeIfWeOpenedIt(openedByUs: true)
         }
       }
     }
+  }
+
+  /// `com.apple.expose.awake` toggles. A cleanup toggle while the view is
+  /// already dismissed opens it again.
+  private static func closeIfWeOpenedIt(openedByUs: Bool) {
+    guard shouldCloseMissionControl(openedByUs: openedByUs, stillOpen: !displays().isEmpty) else {
+      return
+    }
+    toggle()
   }
 
   private static func toggle() {
@@ -273,6 +286,29 @@ private enum MissionControl {
     guard let number = attribute(element, name) as? NSNumber else { return nil }
     return number.uint32Value
   }
+}
+
+enum CloseDecision: Equatable {
+  case stop
+  case accessibilityOnly
+  case destroy(UInt64)
+}
+
+/// Whether Close may remove this Space in the snapshot taken after the alert.
+/// A last desktop and a full-screen Space stop. A desktop with no `id64` uses
+/// the Mission Control action only.
+func closeDecision(uuid: String, snapshot: SpaceSnapshot) -> CloseDecision {
+  guard let found = spaceOnDisplay(uuid: uuid, snapshot: snapshot),
+    canCloseSpace(found.space, on: found.display)
+  else { return .stop }
+  guard found.space.id64 > 0 else { return .accessibilityOnly }
+  return .destroy(UInt64(found.space.id64))
+}
+
+/// A cleanup toggle runs only when this request opened Mission Control and the
+/// user has not dismissed it.
+func shouldCloseMissionControl(openedByUs: Bool, stillOpen: Bool) -> Bool {
+  openedByUs && stillOpen
 }
 
 /// The accessibility child to remove. An identifier that names the Space wins.
