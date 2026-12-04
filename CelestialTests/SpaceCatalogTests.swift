@@ -62,6 +62,15 @@ final class SpaceCatalogTests: XCTestCase {
     )
   }
 
+  func testOneMissionControlRequestFinishesBeforeTheNextStarts() {
+    var gate = SerialGate()
+    XCTAssertTrue(gate.enter())
+    XCTAssertFalse(gate.enter())
+    XCTAssertTrue(gate.leave())
+    XCTAssertFalse(gate.leave())
+    XCTAssertTrue(gate.enter())
+  }
+
   func testCloseStopsWhenTheDesktopBecomesTheLastOne() {
     let screen = AttachedScreen(
       uuid: "D", isPrimary: true, name: "Built-in",

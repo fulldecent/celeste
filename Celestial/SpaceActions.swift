@@ -137,25 +137,57 @@ private enum MissionControl {
     RTLD_LAZY
   )
 
+  private static var gate = SerialGate()
+  private static var jobs: [(@escaping () -> Void) -> Void] = []
+
   static func perform(on displayID: CGDirectDisplayID, action: @escaping (AXUIElement) -> Void) {
+    jobs.append { done in
+      run(on: displayID, action: action, done: done)
+    }
+    guard gate.enter() else { return }
+    start()
+  }
+
+  private static func start() {
+    guard !jobs.isEmpty else { return }
+    let job = jobs.removeFirst()
+    job {
+      guard gate.leave() else { return }
+      start()
+    }
+  }
+
+  /// One open, press, and cleanup. The next request waits until `done`, so
+  /// its cleanup toggle cannot dismiss Mission Control during this delay.
+  private static func run(
+    on displayID: CGDirectDisplayID,
+    action: @escaping (AXUIElement) -> Void,
+    done: @escaping () -> Void
+  ) {
     let alreadyOpen = !displays().isEmpty
     if !alreadyOpen { toggle() }
     waitForDisplay(displayID, attempts: 20) { matched in
       guard matched != nil else {
         closeIfWeOpenedIt(openedByUs: !alreadyOpen)
+        done()
         return
       }
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
         guard let settled = match(displayID, in: displays()) else {
           closeIfWeOpenedIt(openedByUs: !alreadyOpen)
+          done()
           return
         }
         action(settled)
         // The press is synchronous. Mission Control still needs a moment
         // to apply it before the toggle that closes the view.
-        guard !alreadyOpen else { return }
+        guard !alreadyOpen else {
+          done()
+          return
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
           closeIfWeOpenedIt(openedByUs: true)
+          done()
         }
       }
     }
@@ -285,6 +317,31 @@ private enum MissionControl {
   private static func attributeUInt32(_ element: AXUIElement, _ name: String) -> UInt32? {
     guard let number = attribute(element, name) as? NSNumber else { return nil }
     return number.uint32Value
+  }
+}
+
+/// Mission Control requests run one at a time. `enter` starts the first.
+/// A later `enter` waits. `leave` starts the next waiter, or goes idle.
+struct SerialGate {
+  private var running = false
+  private var waiting = 0
+
+  mutating func enter() -> Bool {
+    if running {
+      waiting += 1
+      return false
+    }
+    running = true
+    return true
+  }
+
+  mutating func leave() -> Bool {
+    if waiting > 0 {
+      waiting -= 1
+      return true
+    }
+    running = false
+    return false
   }
 }
 
