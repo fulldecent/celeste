@@ -35,9 +35,12 @@ func displayUUID(at point: CGPoint, pictures: [DeskPicture], viewSize: CGSize) -
       groups[key] = (picture.displayUUID, slot)
     }
   }
-  guard let nearest = order.min(by: { lhs, rhs in
-    distance(point, to: groups[lhs]?.rect ?? .zero) < distance(point, to: groups[rhs]?.rect ?? .zero)
-  }) else { return nil }
+  guard
+    let nearest = order.min(by: { lhs, rhs in
+      distance(point, to: groups[lhs]?.rect ?? .zero)
+        < distance(point, to: groups[rhs]?.rect ?? .zero)
+    })
+  else { return nil }
   return groups[nearest]?.uuid
 }
 

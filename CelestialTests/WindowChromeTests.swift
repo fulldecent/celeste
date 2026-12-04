@@ -166,7 +166,8 @@ final class WindowChromeTests: XCTestCase {
 
     let background = delegate.settingsMenu(includingQuit: true, newSpaceDisplayUUID: "display-a")
     XCTAssertEqual(background.items.first?.title, "New Space")
-    XCTAssertEqual(background.item(withTitle: "New Space")?.representedObject as? String, "display-a")
+    XCTAssertEqual(
+      background.item(withTitle: "New Space")?.representedObject as? String, "display-a")
     XCTAssertTrue(background.items.map(\.title).contains("Quit Celeste"))
     XCTAssertFalse(background.items.map(\.title).contains("Rename"))
 

@@ -728,7 +728,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 /// The About panel prints `Version <marketing> (<build>)` when the two fields differ.
 /// Finder's short version already includes the build, as in `1.2.0 (23)`. Passing
 /// that whole string as the marketing version makes the panel print the build twice.
-func aboutPanelOptions(shortVersion: String, bundleVersion: String) -> [NSApplication.AboutPanelOptionKey: Any] {
+func aboutPanelOptions(shortVersion: String, bundleVersion: String) -> [NSApplication
+  .AboutPanelOptionKey: Any]
+{
   let suffix = " (\(bundleVersion))"
   let marketing: String
   if !bundleVersion.isEmpty, shortVersion.hasSuffix(suffix) {

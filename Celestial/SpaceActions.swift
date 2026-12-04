@@ -31,7 +31,8 @@ enum SpaceActions {
       return
     }
     MissionControl.perform(on: screen.displayID) { display in
-      guard let button = MissionControl.element(withIdentifier: "mc.spaces.add", under: display) else {
+      guard let button = MissionControl.element(withIdentifier: "mc.spaces.add", under: display)
+      else {
         log.error("Mission Control has no Add Desktop button")
         return
       }
@@ -242,7 +243,9 @@ private enum MissionControl {
     }
   }
 
-  private static func match(_ displayID: CGDirectDisplayID, in displays: [AXUIElement]) -> AXUIElement? {
+  private static func match(_ displayID: CGDirectDisplayID, in displays: [AXUIElement])
+    -> AXUIElement?
+  {
     let axIDs = displays.map { attributeUInt32($0, "AXDisplayID") }
     let attached = SpaceMonitor.attachedScreens().map(\.displayID)
     guard
@@ -284,7 +287,9 @@ private enum MissionControl {
     return AXUIElementCreateApplication(app.processIdentifier)
   }
 
-  private static func elements(withIdentifier identifier: String, under root: AXUIElement, depth: Int)
+  private static func elements(
+    withIdentifier identifier: String, under root: AXUIElement, depth: Int
+  )
     -> [AXUIElement]
   {
     var found: [AXUIElement] = []
@@ -386,7 +391,8 @@ func removableDesktopIndex(uuid: String, spaceUUIDs: [String], axIdentifiers: [S
 /// no id is used only when it is the only one and the only attached screen is
 /// the one that was requested.
 func missionControlDisplayIndex(
-  requestedID: CGDirectDisplayID, axDisplayIDs: [CGDirectDisplayID?], attachedIDs: [CGDirectDisplayID]
+  requestedID: CGDirectDisplayID, axDisplayIDs: [CGDirectDisplayID?],
+  attachedIDs: [CGDirectDisplayID]
 ) -> Int? {
   if let matched = axDisplayIDs.firstIndex(where: { $0 == requestedID }) {
     return matched

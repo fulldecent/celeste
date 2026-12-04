@@ -426,6 +426,7 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
   }
 
   func beginRename(spaceUUID: String) -> Bool {
+    cancelPendingSwitch()
     guard let picture = pictures.first(where: { sameSpaceUUID($0.spaceUUID, spaceUUID) }) else {
       return false
     }
@@ -449,6 +450,7 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
   }
 
   override func rightMouseDown(with event: NSEvent) {
+    cancelPendingSwitch()
     guard let menu = menu(for: event) else {
       super.rightMouseDown(with: event)
       return
