@@ -1,7 +1,8 @@
 #!/bin/bash
 # Finder Get Info shows CFBundleShortVersionString, so the build number is
 # included there. CFBundleVersion stays a plain integer. Sparkle compares that
-# integer, and the About panel appends it when it differs from the short string.
+# integer. The About panel is given the marketing version and this integer as
+# separate fields, so it prints the build once.
 #
 # Release advances BuildNumber.txt by one. Debug writes the current number and
 # leaves the file alone, so tests do not burn a number.

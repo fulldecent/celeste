@@ -16,6 +16,40 @@ func pictureIndex(at point: CGPoint, pictures: [DeskPicture], viewSize: CGSize) 
   pictureSlots(for: pictures, viewSize: viewSize).firstIndex { $0.contains(point) }
 }
 
+/// The display that owns a point in the thumbnail, including the margin and the
+/// gap around its cells. A point on a cell uses that cell. A point in the
+/// padding uses the nearest group.
+func displayUUID(at point: CGPoint, pictures: [DeskPicture], viewSize: CGSize) -> String? {
+  let slots = pictureSlots(for: pictures, viewSize: viewSize)
+  if let index = slots.firstIndex(where: { $0.contains(point) }), pictures.indices.contains(index) {
+    return pictures[index].displayUUID
+  }
+  var order: [String] = []
+  var groups: [String: (uuid: String, rect: CGRect)] = [:]
+  for (picture, slot) in zip(pictures, slots) where slot.width > 1 && slot.height > 1 {
+    let key = picture.displayUUID.lowercased()
+    if let existing = groups[key] {
+      groups[key] = (existing.uuid, existing.rect.union(slot))
+    } else {
+      order.append(key)
+      groups[key] = (picture.displayUUID, slot)
+    }
+  }
+  guard
+    let nearest = order.min(by: { lhs, rhs in
+      distance(point, to: groups[lhs]?.rect ?? .zero)
+        < distance(point, to: groups[rhs]?.rect ?? .zero)
+    })
+  else { return nil }
+  return groups[nearest]?.uuid
+}
+
+private func distance(_ point: CGPoint, to rect: CGRect) -> CGFloat {
+  let dx = max(rect.minX - point.x, 0, point.x - rect.maxX)
+  let dy = max(rect.minY - point.y, 0, point.y - rect.maxY)
+  return hypot(dx, dy)
+}
+
 /// Cells for a window of any aspect ratio. Each cell keeps its display's
 /// aspect ratio, and every display shares one scale so a larger display stays
 /// larger. Spaces on one display use the column count that makes that scale

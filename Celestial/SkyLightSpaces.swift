@@ -45,4 +45,23 @@ enum SkyLightSpaces {
       return result
     }
   }
+
+  /// Removes a user desktop. The symbol is the same call Spaces Manager uses.
+  /// Returns false when SkyLight does not export it. A true result means the
+  /// call was made, not that the desktop is already gone.
+  static func destroySpace(id: UInt64) -> Bool {
+    guard id != 0, let library,
+      let connectionSymbol = dlsym(library, "CGSMainConnectionID"),
+      let destroySymbol = dlsym(library, "CGSSpaceDestroy") ?? dlsym(library, "SLSSpaceDestroy")
+    else {
+      log.error("CGSSpaceDestroy is missing from SkyLight")
+      return false
+    }
+    typealias ConnectionFunction = @convention(c) () -> Int32
+    typealias DestroyFunction = @convention(c) (Int32, UInt64) -> Void
+    let connection = unsafeBitCast(connectionSymbol, to: ConnectionFunction.self)
+    let destroy = unsafeBitCast(destroySymbol, to: DestroyFunction.self)
+    destroy(connection(), id)
+    return true
+  }
 }

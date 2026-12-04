@@ -425,11 +425,32 @@ final class ThumbnailView: NSView, NSTextFieldDelegate {
     }
   }
 
+  func beginRename(spaceUUID: String) -> Bool {
+    cancelPendingSwitch()
+    guard let picture = pictures.first(where: { sameSpaceUUID($0.spaceUUID, spaceUUID) }) else {
+      return false
+    }
+    beginNameEdit(picture)
+    return true
+  }
+
   override func menu(for event: NSEvent) -> NSMenu? {
-    (NSApp.delegate as? AppDelegate)?.settingsMenu(includingQuit: true)
+    let delegate = NSApp.delegate as? AppDelegate
+    guard permissionSetup == nil else {
+      return delegate?.settingsMenu(includingQuit: true)
+    }
+    let point = convert(event.locationInWindow, from: nil)
+    if let index = pictureIndex(at: point, pictures: pictures, viewSize: bounds.size) {
+      return delegate?.spaceMenu(for: pictures[index])
+    }
+    return delegate?.settingsMenu(
+      includingQuit: true,
+      newSpaceDisplayUUID: displayUUID(at: point, pictures: pictures, viewSize: bounds.size)
+    )
   }
 
   override func rightMouseDown(with event: NSEvent) {
+    cancelPendingSwitch()
     guard let menu = menu(for: event) else {
       super.rightMouseDown(with: event)
       return

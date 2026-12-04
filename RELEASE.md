@@ -4,7 +4,7 @@ Use `fix:`, `feat:`, or `BREAKING CHANGE:` in the commit message. Release Please
 
 Merging that pull request is the release. GitHub Actions builds the universal app, signs it with the Developer ID Application certificate, notarizes it, staples the ticket, and publishes `Celeste.zip` and `release.sigstore.jsonl` on a GitHub release. The tag is the version with no `v` prefix. The download is `https://github.com/fulldecent/celeste/releases/download/<version>/Celeste.zip`.
 
-Finder Get Info shows `CFBundleShortVersionString`. That string is the marketing version plus the GitHub Actions run number, for example `1.0.0 (12)`. `CFBundleVersion` is the same text, so the About panel does not print the build twice.
+Finder Get Info shows `CFBundleShortVersionString`. That string is the marketing version plus the GitHub Actions run number, for example `1.0.0 (12)`. `CFBundleVersion` is the plain build number. The About panel is given the marketing version and that build as separate fields, so it prints `Version 1.0.0 (12)` once.
 
 `release.sigstore.jsonl` has two statements for that zip. The first is SLSA Provenance. The second is `urn:version` and its version is the tag. Check a downloaded copy with:
 
