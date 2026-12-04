@@ -15,7 +15,7 @@ enum CelestialMain {
   }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   let preferences = Preferences()
   private let coordinator: WindowCoordinator
   private let cache = PictureCache()
@@ -276,6 +276,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
     NSApp.orderFrontStandardAboutPanel(
       options: aboutPanelOptions(shortVersion: short, bundleVersion: build))
+  }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    switch menuItem.action {
+    case #selector(addSpace(_:)):
+      return spaceMenuActionIsEnabled(
+        .newSpace, uuid: menuItem.representedObject as? String, snapshot: SpaceMonitor.snapshot())
+    case #selector(renameSpaceFromMenu(_:)):
+      return spaceMenuActionIsEnabled(
+        .rename, uuid: menuItem.representedObject as? String, snapshot: SpaceMonitor.snapshot())
+    case #selector(closeSpaceFromMenu(_:)):
+      return spaceMenuActionIsEnabled(
+        .close, uuid: menuItem.representedObject as? String, snapshot: SpaceMonitor.snapshot())
+    case #selector(toggleDisplay(_:)):
+      guard let uuid = menuItem.representedObject as? String else { return false }
+      let screens = SpaceMonitor.attachedScreens().map { ScreenRef(uuid: $0.uuid, name: $0.name) }
+      return displayMenuEntries(screens: screens, excluded: preferences.excludedDisplayUUIDs)
+        .first { $0.uuid.caseInsensitiveCompare(uuid) == .orderedSame }?.enabled ?? false
+    default:
+      return true
+    }
   }
 
   @objc func addSpace(_ sender: Any?) {

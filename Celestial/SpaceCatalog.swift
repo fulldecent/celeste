@@ -35,6 +35,30 @@ func canAddDesktop(desktopCount: Int) -> Bool {
   desktopCount >= 0 && desktopCount < maximumUserDesktops
 }
 
+enum SpaceMenuAction {
+  case newSpace
+  case close
+  case rename
+}
+
+/// Whether a Space menu action is available for the snapshot the menu is showing.
+/// An empty uuid, a missing Space, a full-screen Space, the last desktop, and a
+/// display that already has 16 desktops are off.
+func spaceMenuActionIsEnabled(
+  _ action: SpaceMenuAction, uuid: String?, snapshot: SpaceSnapshot
+) -> Bool {
+  guard let uuid, !uuid.isEmpty else { return false }
+  switch action {
+  case .rename:
+    return true
+  case .newSpace:
+    return canAddDesktop(desktopCount: userDesktopCount(on: uuid, snapshot: snapshot))
+  case .close:
+    guard let found = spaceOnDisplay(uuid: uuid, snapshot: snapshot) else { return false }
+    return canCloseSpace(found.space, on: found.display)
+  }
+}
+
 func spaceOnDisplay(uuid: String, snapshot: SpaceSnapshot) -> (
   space: ParsedSpace, display: ParsedDisplay
 )? {

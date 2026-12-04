@@ -59,25 +59,33 @@ enum SpaceActions {
       let current = SpaceMonitor.snapshot()
       guard
         let still = spaceOnDisplay(uuid: uuid, snapshot: current),
-        let index = still.display.spaces.firstIndex(where: {
-          $0.uuid.caseInsensitiveCompare(uuid) == .orderedSame
-        }),
+        canCloseSpace(still.space, on: still.display),
         let displayID = current.screens.first(where: {
           $0.uuid.caseInsensitiveCompare(displayUUID(for: still.display, snapshot: current))
             == .orderedSame
         })?.displayID
       else { return }
       MissionControl.perform(on: displayID) { display in
+        let settled = SpaceMonitor.snapshot()
         guard
+          let live = spaceOnDisplay(uuid: uuid, snapshot: settled),
+          canCloseSpace(live.space, on: live.display),
           let list = MissionControl.element(withIdentifier: "mc.spaces.list", under: display)
         else {
-          log.error("Mission Control has no desktop list")
+          log.error("Close could not match that Space")
           return
         }
         let spaces = MissionControl.children(of: list)
-        guard spaces.indices.contains(index) else { return }
-        guard MissionControl.performAction("AXRemoveDesktop", on: spaces[index]) else {
-          log.error("Close was refused")
+        guard
+          let index = removableDesktopIndex(
+            uuid: uuid,
+            spaceUUIDs: live.display.spaces.map(\.uuid),
+            axIdentifiers: spaces.map { MissionControl.identifier(of: $0) }
+          ),
+          spaces.indices.contains(index),
+          MissionControl.performAction("AXRemoveDesktop", on: spaces[index])
+        else {
+          log.error("Close could not match that Space")
           return
         }
       }
@@ -128,24 +136,23 @@ private enum MissionControl {
   static func perform(on displayID: CGDirectDisplayID, action: @escaping (AXUIElement) -> Void) {
     let alreadyOpen = !displays().isEmpty
     if !alreadyOpen { toggle() }
-    waitForDisplays(attempts: 20) {
-      let ready = displays()
-      if let display = match(displayID, in: ready) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-          if let settled = match(displayID, in: displays()) {
-            action(settled)
-          } else {
-            action(display)
-          }
-          // The press is synchronous. Mission Control still needs a moment
-          // to apply it before the toggle that closes the view.
-          guard !alreadyOpen else { return }
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            toggle()
-          }
+    waitForDisplay(displayID, attempts: 20) { matched in
+      guard matched != nil else {
+        if !alreadyOpen { toggle() }
+        return
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        guard let settled = match(displayID, in: displays()) else {
+          if !alreadyOpen { toggle() }
+          return
         }
-      } else if !alreadyOpen {
-        toggle()
+        action(settled)
+        // The press is synchronous. Mission Control still needs a moment
+        // to apply it before the toggle that closes the view.
+        guard !alreadyOpen else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+          toggle()
+        }
       }
     }
   }
@@ -159,13 +166,19 @@ private enum MissionControl {
     notify("com.apple.expose.awake" as CFString, nil)
   }
 
-  private static func waitForDisplays(attempts: Int, then: @escaping () -> Void) {
-    if !displays().isEmpty || attempts <= 0 {
-      then()
+  private static func waitForDisplay(
+    _ displayID: CGDirectDisplayID, attempts: Int, then: @escaping (AXUIElement?) -> Void
+  ) {
+    if let matched = match(displayID, in: displays()) {
+      then(matched)
+      return
+    }
+    if attempts <= 0 {
+      then(nil)
       return
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-      waitForDisplays(attempts: attempts - 1, then: then)
+      waitForDisplay(displayID, attempts: attempts - 1, then: then)
     }
   }
 
@@ -185,10 +198,18 @@ private enum MissionControl {
   }
 
   private static func match(_ displayID: CGDirectDisplayID, in displays: [AXUIElement]) -> AXUIElement? {
-    if let matched = displays.first(where: { attributeUInt32($0, "AXDisplayID") == displayID }) {
-      return matched
-    }
-    return displays.count == 1 ? displays[0] : nil
+    let axIDs = displays.map { attributeUInt32($0, "AXDisplayID") }
+    let attached = SpaceMonitor.attachedScreens().map(\.displayID)
+    guard
+      let index = missionControlDisplayIndex(
+        requestedID: displayID, axDisplayIDs: axIDs, attachedIDs: attached),
+      displays.indices.contains(index)
+    else { return nil }
+    return displays[index]
+  }
+
+  static func identifier(of element: AXUIElement) -> String? {
+    attributeString(element, kAXIdentifierAttribute as String)
   }
 
   static func element(withIdentifier identifier: String, under root: AXUIElement) -> AXUIElement? {
@@ -252,4 +273,32 @@ private enum MissionControl {
     guard let number = attribute(element, name) as? NSNumber else { return nil }
     return number.uint32Value
   }
+}
+
+/// The accessibility child to remove. An identifier that names the Space wins.
+/// Otherwise the index is used only when the two lists are the same length.
+/// A shorter or longer accessibility list is a different row, so the call stops.
+func removableDesktopIndex(uuid: String, spaceUUIDs: [String], axIdentifiers: [String?]) -> Int? {
+  if let named = axIdentifiers.firstIndex(where: {
+    $0?.caseInsensitiveCompare(uuid) == .orderedSame
+  }) {
+    return named
+  }
+  guard axIdentifiers.count == spaceUUIDs.count else { return nil }
+  return spaceUUIDs.firstIndex { $0.caseInsensitiveCompare(uuid) == .orderedSame }
+}
+
+/// Which Mission Control display matches the screen Celeste asked for.
+/// An element whose `AXDisplayID` differs is never a stand-in. An element with
+/// no id is used only when it is the only one and the only attached screen is
+/// the one that was requested.
+func missionControlDisplayIndex(
+  requestedID: CGDirectDisplayID, axDisplayIDs: [CGDirectDisplayID?], attachedIDs: [CGDirectDisplayID]
+) -> Int? {
+  if let matched = axDisplayIDs.firstIndex(where: { $0 == requestedID }) {
+    return matched
+  }
+  guard axDisplayIDs.count == 1, axDisplayIDs[0] == nil else { return nil }
+  guard attachedIDs.count == 1, attachedIDs[0] == requestedID else { return nil }
+  return 0
 }

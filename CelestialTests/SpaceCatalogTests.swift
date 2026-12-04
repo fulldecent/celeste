@@ -46,6 +46,86 @@ final class SpaceCatalogTests: XCTestCase {
     XCTAssertFalse(canAddDesktop(desktopCount: maximumUserDesktops))
   }
 
+  func testCloseMatchesTheSpaceAfterTheListSettles() {
+    XCTAssertEqual(
+      removableDesktopIndex(uuid: "B", spaceUUIDs: ["A", "B"], axIdentifiers: ["A", "B"]),
+      1
+    )
+    XCTAssertEqual(
+      removableDesktopIndex(uuid: "B", spaceUUIDs: ["A", "B"], axIdentifiers: [nil, nil]),
+      1
+    )
+    XCTAssertNil(removableDesktopIndex(uuid: "B", spaceUUIDs: ["A", "B"], axIdentifiers: [nil]))
+    XCTAssertEqual(
+      removableDesktopIndex(uuid: "B", spaceUUIDs: ["A", "B", "C"], axIdentifiers: ["B"]),
+      0
+    )
+  }
+
+  func testADifferentDisplayIsNotAStandIn() {
+    XCTAssertEqual(
+      missionControlDisplayIndex(requestedID: 2, axDisplayIDs: [1, 2], attachedIDs: [1, 2]),
+      1
+    )
+    XCTAssertNil(
+      missionControlDisplayIndex(requestedID: 2, axDisplayIDs: [1], attachedIDs: [1, 2])
+    )
+    XCTAssertEqual(
+      missionControlDisplayIndex(requestedID: 7, axDisplayIDs: [nil], attachedIDs: [7]),
+      0
+    )
+    XCTAssertNil(
+      missionControlDisplayIndex(requestedID: 7, axDisplayIDs: [nil], attachedIDs: [7, 8])
+    )
+    XCTAssertNil(
+      missionControlDisplayIndex(requestedID: 7, axDisplayIDs: [9], attachedIDs: [7])
+    )
+  }
+
+  func testMenuValidationFollowsTheDesktopCount() {
+    let screen = AttachedScreen(
+      uuid: "D", isPrimary: true, name: "Built-in",
+      frame: CGRect(x: 0, y: 0, width: 200, height: 100), scale: 2, displayID: 1)
+    let only = ParsedSpace(uuid: "A", managedID: 1, type: 0)
+    let alone = SpaceSnapshot(
+      screens: [screen],
+      displays: [
+        ParsedDisplay(identifier: "D", spaces: [only], current: only, label: "Desktop 1")
+      ]
+    )
+    XCTAssertFalse(spaceMenuActionIsEnabled(.close, uuid: "A", snapshot: alone))
+    XCTAssertFalse(spaceMenuActionIsEnabled(.close, uuid: "missing", snapshot: alone))
+    XCTAssertFalse(spaceMenuActionIsEnabled(.rename, uuid: "", snapshot: alone))
+    XCTAssertTrue(spaceMenuActionIsEnabled(.rename, uuid: "A", snapshot: alone))
+    XCTAssertTrue(spaceMenuActionIsEnabled(.newSpace, uuid: "D", snapshot: alone))
+
+    let full = (0..<maximumUserDesktops).map {
+      ParsedSpace(uuid: "S\($0)", managedID: Int64($0 + 1), type: 0)
+    }
+    let capped = SpaceSnapshot(
+      screens: [screen],
+      displays: [
+        ParsedDisplay(identifier: "D", spaces: full, current: full[0], label: "Desktop 1")
+      ]
+    )
+    XCTAssertFalse(spaceMenuActionIsEnabled(.newSpace, uuid: "D", snapshot: capped))
+    XCTAssertTrue(spaceMenuActionIsEnabled(.close, uuid: "S1", snapshot: capped))
+    XCTAssertFalse(
+      spaceMenuActionIsEnabled(
+        .close, uuid: "F",
+        snapshot: SpaceSnapshot(
+          screens: [screen],
+          displays: [
+            ParsedDisplay(
+              identifier: "D",
+              spaces: [only, ParsedSpace(uuid: "F", managedID: 9, type: 4), full[1]],
+              current: only,
+              label: "Desktop 1"
+            )
+          ]
+        )))
+  }
+
   func testDesktopNumbersSkipFullScreenSpaces() {
     let raw: [[String: Any]] = [
       [

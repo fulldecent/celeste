@@ -173,6 +173,18 @@ final class WindowChromeTests: XCTestCase {
     let dock = delegate.applicationDockMenu(NSApp)
     XCTAssertFalse(dock?.items.map(\.title).contains("New Space") == true)
     XCTAssertFalse(dock?.items.map(\.title).contains("NSMenuItem") == true)
+
+    let close = NSMenuItem(
+      title: "Close", action: #selector(AppDelegate.closeSpaceFromMenu(_:)), keyEquivalent: "")
+    close.representedObject = "missing-space"
+    XCTAssertFalse(delegate.validateMenuItem(close))
+    let rename = NSMenuItem(
+      title: "Rename", action: #selector(AppDelegate.renameSpaceFromMenu(_:)), keyEquivalent: "")
+    rename.representedObject = ""
+    XCTAssertFalse(delegate.validateMenuItem(rename))
+    let unified = NSMenuItem(
+      title: "Unified Window", action: #selector(AppDelegate.chooseUnified(_:)), keyEquivalent: "")
+    XCTAssertTrue(delegate.validateMenuItem(unified))
   }
 
   func testAboutPanelDoesNotRepeatTheBuildNumber() {
