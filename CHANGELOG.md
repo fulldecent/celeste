@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.3.0](https://github.com/fulldecent/celeste/compare/1.2.0...1.3.0) (2026-12-04)
+
+
+### Features
+
+* add and close a Space from the window ([f9c7c74](https://github.com/fulldecent/celeste/commit/f9c7c740a82baa46554b95453257269196910971))
+* add and close a Space from the window ([d6d2fb0](https://github.com/fulldecent/celeste/commit/d6d2fb0022190f5a7cc7389fd328ba54b492a481))
+
+
+### Bug Fixes
+
+* format the Space menu and cancel a queued switch on right-click ([b14a577](https://github.com/fulldecent/celeste/commit/b14a57736b1b9b4a10e17327637fb3ef9416f46d))
+* keep Close on the Space that was confirmed ([64fb552](https://github.com/fulldecent/celeste/commit/64fb552a75abac7a5df3b206f1ded87abc5cfa70))
+* recheck a Space after the close alert ([b33747c](https://github.com/fulldecent/celeste/commit/b33747c7d04e4e43f94a29000ea6714fdc63a26c))
+* run one Mission Control action at a time ([4b2aecc](https://github.com/fulldecent/celeste/commit/4b2aecce380c215444a94734f10c9a0bd0309c89))
+
 ## [1.2.0](https://github.com/fulldecent/celeste/compare/1.1.2...1.2.0) (2026-12-03)
 
 
