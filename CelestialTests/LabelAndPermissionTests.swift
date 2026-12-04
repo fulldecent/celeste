@@ -76,7 +76,7 @@ final class LabelAndPermissionTests: XCTestCase {
     coordinator.showPermissionSetup(
       PermissionSetupState(
         screenRecordingGranted: false, controlGranted: false, controlSkipped: false))
-    guard let panel = coordinator.panelToFillDisplay() else {
+    guard let panel = coordinator.openPanels.first else {
       XCTFail("the welcome window did not open")
       return
     }

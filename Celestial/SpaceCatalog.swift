@@ -4,6 +4,8 @@ import Foundation
 struct ParsedSpace: Equatable {
   var uuid: String
   var managedID: Int64
+  /// Window server id for `CGSSpaceDestroy`. Zero when the dictionary has no `id64`.
+  var id64: Int64 = 0
   var type: Int
 }
 
@@ -18,6 +20,53 @@ struct ParsedDisplay: Equatable {
 /// `type` values read by yabai in src/space.c: 0 is a user desktop, 4 is full screen.
 private let spaceTypeDesktop = 0
 private let spaceTypeFullScreen = 4
+
+/// Mission Control stops adding desktops at this count.
+let maximumUserDesktops = 16
+
+/// A desktop can be closed when the display still has another one.
+/// A full-screen Space is left by leaving full screen.
+func canCloseSpace(_ space: ParsedSpace, on display: ParsedDisplay) -> Bool {
+  space.type == spaceTypeDesktop
+    && display.spaces.filter { $0.type == spaceTypeDesktop }.count > 1
+}
+
+func canAddDesktop(desktopCount: Int) -> Bool {
+  desktopCount >= 0 && desktopCount < maximumUserDesktops
+}
+
+func spaceOnDisplay(uuid: String, snapshot: SpaceSnapshot) -> (
+  space: ParsedSpace, display: ParsedDisplay
+)? {
+  for display in snapshot.displays {
+    if let space = display.spaces.first(where: {
+      $0.uuid.caseInsensitiveCompare(uuid) == .orderedSame
+    }) {
+      return (space, display)
+    }
+  }
+  return nil
+}
+
+func userDesktopCount(on displayUUID: String, snapshot: SpaceSnapshot) -> Int {
+  guard let display = parsedDisplay(forDisplayUUID: displayUUID, snapshot: snapshot) else {
+    return 0
+  }
+  return display.spaces.filter { $0.type == spaceTypeDesktop }.count
+}
+
+private func parsedDisplay(forDisplayUUID displayUUID: String, snapshot: SpaceSnapshot)
+  -> ParsedDisplay?
+{
+  let refs = snapshot.screens.map { (uuid: $0.uuid, isPrimary: $0.isPrimary) }
+  return snapshot.displays.first { entry in
+    guard
+      let index = screenIndex(forDisplayIdentifier: entry.identifier, screens: refs),
+      snapshot.screens.indices.contains(index)
+    else { return false }
+    return snapshot.screens[index].uuid.caseInsensitiveCompare(displayUUID) == .orderedSame
+  }
+}
 
 /// Turns the `CGSCopyManagedDisplaySpaces` array into displays Celeste can match to screens.
 ///
@@ -79,6 +128,7 @@ private func parseSpace(_ raw: [String: Any]) -> ParsedSpace? {
   return ParsedSpace(
     uuid: uuid,
     managedID: int64Value(raw["ManagedSpaceID"]) ?? 0,
+    id64: int64Value(raw["id64"]) ?? 0,
     type: Int(int64Value(raw["type"]) ?? -1)
   )
 }

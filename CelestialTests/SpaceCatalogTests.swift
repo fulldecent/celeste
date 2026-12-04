@@ -27,7 +27,23 @@ final class SpaceCatalogTests: XCTestCase {
     XCTAssertEqual(parsed.count, 1)
     XCTAssertEqual(parsed[0].identifier, "37D8832A-2D66-02CA-B9F7-8F30A301B230")
     XCTAssertEqual(parsed[0].current.managedID, 3)
+    XCTAssertEqual(parsed[0].current.id64, 3)
+    XCTAssertEqual(parsed[0].spaces[0].id64, 3)
     XCTAssertEqual(parsed[0].label, "Desktop 1")
+  }
+
+  func testCloseAndNewSpaceFollowTheDesktopCount() {
+    let only = ParsedSpace(uuid: "A", managedID: 1, id64: 11, type: 0)
+    let second = ParsedSpace(uuid: "B", managedID: 2, id64: 12, type: 0)
+    let fullScreen = ParsedSpace(uuid: "F", managedID: 9, id64: 19, type: 4)
+    let one = ParsedDisplay(identifier: "D", spaces: [only], current: only, label: "Desktop 1")
+    XCTAssertFalse(canCloseSpace(only, on: one))
+    let two = ParsedDisplay(
+      identifier: "D", spaces: [only, fullScreen, second], current: second, label: "Desktop 2")
+    XCTAssertTrue(canCloseSpace(second, on: two))
+    XCTAssertFalse(canCloseSpace(fullScreen, on: two))
+    XCTAssertTrue(canAddDesktop(desktopCount: 2))
+    XCTAssertFalse(canAddDesktop(desktopCount: maximumUserDesktops))
   }
 
   func testDesktopNumbersSkipFullScreenSpaces() {

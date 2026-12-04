@@ -15,7 +15,7 @@ enum CelestialMain {
   }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
   let preferences = Preferences()
   private let coordinator: WindowCoordinator
   private let cache = PictureCache()
@@ -138,13 +138,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-    settingsMenu(includingQuit: false)
+    // The Dock menu does not draw a custom view. An item that exists only to
+    // hold the opacity slider shows up there as a disabled row named NSMenuItem.
+    settingsMenu(includingQuit: false, showsOpacityControl: false)
   }
 
-  /// Right-click inside the window and the Dock icon share this menu.
-  /// The Dock adds its own Quit, so that copy omits it. The window menu includes it.
-  func settingsMenu(includingQuit: Bool) -> NSMenu {
+  /// Right-click on the area around the Spaces, and the Dock icon, share this menu.
+  /// The Dock adds its own Quit, so that copy omits it. A display uuid adds New Space.
+  /// The Dock does not pass one.
+  func settingsMenu(
+    includingQuit: Bool, showsOpacityControl: Bool = true, newSpaceDisplayUUID: String? = nil
+  ) -> NSMenu {
     let menu = NSMenu()
+    if let newSpaceDisplayUUID {
+      let add = menu.addItem(
+        withTitle: "New Space", action: #selector(addSpace(_:)), keyEquivalent: "")
+      add.target = self
+      add.representedObject = newSpaceDisplayUUID
+      add.isEnabled = canAddDesktop(
+        desktopCount: userDesktopCount(
+          on: newSpaceDisplayUUID, snapshot: SpaceMonitor.snapshot()))
+      menu.addItem(.separator())
+    }
     let unified = menu.addItem(
       withTitle: "Unified Window", action: #selector(chooseUnified(_:)), keyEquivalent: "")
     unified.target = self
@@ -154,22 +169,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     perScreen.target = self
     perScreen.state = preferences.arrangement == .perScreen ? .on : .off
     menu.addItem(.separator())
-    let opacity = NSMenuItem()
-    opacity.view = OpacitySliderView(
-      value: preferences.opacity, target: self, action: #selector(opacityChanged(_:)))
-    menu.addItem(opacity)
-    menu.addItem(.separator())
+    if showsOpacityControl {
+      let opacity = NSMenuItem(title: "Opacity", action: nil, keyEquivalent: "")
+      opacity.view = OpacitySliderView(
+        value: preferences.opacity, target: self, action: #selector(opacityChanged(_:)))
+      menu.addItem(opacity)
+      menu.addItem(.separator())
+    }
     let float = menu.addItem(
       withTitle: "Float on Top", action: #selector(toggleFloat(_:)), keyEquivalent: "")
     float.target = self
     float.state = preferences.floatOnTop ? .on : .off
-    let inFullScreen = coordinator.panelToFillDisplay()?.styleMask.contains(.fullScreen) == true
-    let fullScreen = menu.addItem(
-      withTitle: inFullScreen ? "Exit Full Screen" : "Enter Full Screen",
-      action: #selector(togglePanelFullScreen(_:)),
-      keyEquivalent: ""
-    )
-    fullScreen.target = self
     menu.addItem(.separator())
     let sizeMenu = NSMenu()
     for size in [LabelSize.small, .medium, .large] {
@@ -228,6 +238,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return menu
   }
 
+  /// Right-click on a Space. Rename edits the caption. Close removes that desktop.
+  func spaceMenu(for picture: DeskPicture) -> NSMenu {
+    let menu = NSMenu()
+    let rename = menu.addItem(
+      withTitle: "Rename", action: #selector(renameSpaceFromMenu(_:)), keyEquivalent: "")
+    rename.target = self
+    rename.representedObject = picture.spaceUUID
+    rename.isEnabled = picture.spaceUUID?.isEmpty == false
+    let close = menu.addItem(
+      withTitle: "Close", action: #selector(closeSpaceFromMenu(_:)), keyEquivalent: "")
+    close.target = self
+    close.representedObject = picture.spaceUUID
+    close.isEnabled = canClosePicture(picture)
+    return menu
+  }
+
+  private func canClosePicture(_ picture: DeskPicture) -> Bool {
+    guard let uuid = picture.spaceUUID, !uuid.isEmpty else { return false }
+    guard let found = spaceOnDisplay(uuid: uuid, snapshot: SpaceMonitor.snapshot()) else {
+      return false
+    }
+    return canCloseSpace(found.space, on: found.display)
+  }
+
   func applicationWillTerminate(_ notification: Notification) {
     timer?.invalidate()
     spacePoll?.invalidate()
@@ -237,7 +271,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   @objc func showAbout(_ sender: Any?) {
     NSApp.activate()
-    NSApp.orderFrontStandardAboutPanel(nil)
+    let bundle = Bundle.main
+    let short = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    NSApp.orderFrontStandardAboutPanel(
+      options: aboutPanelOptions(shortVersion: short, bundleVersion: build))
+  }
+
+  @objc func addSpace(_ sender: Any?) {
+    guard let uuid = (sender as? NSMenuItem)?.representedObject as? String else { return }
+    SpaceActions.addDesktop(onDisplayUUID: uuid)
+  }
+
+  @objc func renameSpaceFromMenu(_ sender: Any?) {
+    guard let uuid = (sender as? NSMenuItem)?.representedObject as? String else { return }
+    DispatchQueue.main.async { [weak self] in
+      self?.coordinator.beginRename(spaceUUID: uuid)
+    }
+  }
+
+  @objc func closeSpaceFromMenu(_ sender: Any?) {
+    guard let uuid = (sender as? NSMenuItem)?.representedObject as? String else { return }
+    SpaceActions.closeDesktop(uuid: uuid)
   }
 
   @objc func chooseUnified(_ sender: Any?) {
@@ -381,7 +436,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       keyEquivalent: "2"
     )
     windowMenu.addItem(.separator())
-    let opacityItem = NSMenuItem()
+    let opacityItem = NSMenuItem(title: "Opacity", action: nil, keyEquivalent: "")
     let slider = OpacitySliderView(
       value: preferences.opacity, target: self, action: #selector(opacityChanged(_:)))
     opacityControl = slider
@@ -391,13 +446,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     floatItem = windowMenu.addItem(
       withTitle: "Float on Top", action: #selector(toggleFloat(_:)), keyEquivalent: "")
     windowMenu.addItem(.separator())
-    let fullScreen = windowMenu.addItem(
-      withTitle: "Enter Full Screen",
-      action: #selector(togglePanelFullScreen(_:)),
-      keyEquivalent: "f"
-    )
-    fullScreen.keyEquivalentModifierMask = [.command, .control]
-    fullScreen.target = self
     windowMenu.addItem(
       withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
     windowMenu.addItem(
@@ -408,23 +456,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     NSApp.mainMenu = main
     NSApp.windowsMenu = windowMenu
-    windowMenu.delegate = self
     syncMenuState()
-  }
-
-  func menuNeedsUpdate(_ menu: NSMenu) {
-    guard
-      let item = menu.item(withTitle: "Enter Full Screen")
-        ?? menu.item(withTitle: "Exit Full Screen")
-    else {
-      return
-    }
-    let inFullScreen = coordinator.panelToFillDisplay()?.styleMask.contains(.fullScreen) == true
-    item.title = inFullScreen ? "Exit Full Screen" : "Enter Full Screen"
-  }
-
-  @objc func togglePanelFullScreen(_ sender: Any?) {
-    coordinator.panelToFillDisplay()?.toggleFullScreen(sender)
   }
 
   private func syncMenuState() {
@@ -670,6 +702,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func cachedImage(display: String, space: String?) -> CGImage? {
     cache.image(display: display, space: space)
   }
+}
+
+/// The About panel prints `Version <marketing> (<build>)` when the two fields differ.
+/// Finder's short version already includes the build, as in `1.2.0 (23)`. Passing
+/// that whole string as the marketing version makes the panel print the build twice.
+func aboutPanelOptions(shortVersion: String, bundleVersion: String) -> [NSApplication.AboutPanelOptionKey: Any] {
+  let suffix = " (\(bundleVersion))"
+  let marketing: String
+  if !bundleVersion.isEmpty, shortVersion.hasSuffix(suffix) {
+    marketing = String(shortVersion.dropLast(suffix.count))
+  } else {
+    marketing = shortVersion
+  }
+  var options: [NSApplication.AboutPanelOptionKey: Any] = [:]
+  if !marketing.isEmpty {
+    options[.applicationVersion] = marketing
+  }
+  if !bundleVersion.isEmpty {
+    options[.version] = bundleVersion
+  }
+  return options
 }
 
 final class PictureCache {

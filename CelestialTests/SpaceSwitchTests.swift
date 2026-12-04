@@ -26,6 +26,10 @@ final class SpaceSwitchTests: XCTestCase {
     XCTAssertNil(pictureIndex(at: gap, pictures: pictures, viewSize: view))
     XCTAssertNil(
       pictureIndex(at: CGPoint(x: 2, y: view.height - 2), pictures: pictures, viewSize: view))
+    XCTAssertEqual(
+      displayUUID(at: CGPoint(x: 2, y: view.height - 2), pictures: pictures, viewSize: view), "D")
+    XCTAssertEqual(
+      displayUUID(at: gap, pictures: pictures, viewSize: view), "D")
   }
 
   func testAClickOnTheUpperRowHitsThatDisplay() {
@@ -45,6 +49,20 @@ final class SpaceSwitchTests: XCTestCase {
     XCTAssertEqual(
       pictureIndex(
         at: CGPoint(x: slots[1].midX, y: slots[1].midY), pictures: pictures, viewSize: view), 1)
+    let gap = slots[1].minY - slots[0].maxY
+    XCTAssertGreaterThan(gap, 1)
+    XCTAssertEqual(
+      displayUUID(
+        at: CGPoint(x: slots[0].midX, y: slots[0].maxY + gap * 0.25),
+        pictures: pictures,
+        viewSize: view
+      ), "L")
+    XCTAssertEqual(
+      displayUUID(
+        at: CGPoint(x: slots[1].midX, y: slots[1].minY - gap * 0.25),
+        pictures: pictures,
+        viewSize: view
+      ), "U")
   }
 
   func testAWideWindowKeepsOneRow() {

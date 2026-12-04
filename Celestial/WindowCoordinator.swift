@@ -359,16 +359,10 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     preferences.setFrame(panel.frame, for: panel.frameKey)
   }
 
-  /// The Window menu acts on the panel under the pointer, or the frontmost one.
-  func panelToFillDisplay() -> ThumbnailPanel? {
-    if let key = NSApp.keyWindow as? ThumbnailPanel, panels.contains(where: { $0 === key }) {
-      return key
+  func beginRename(spaceUUID: String) {
+    for panel in panels where panel.thumbnailView.beginRename(spaceUUID: spaceUUID) {
+      return
     }
-    let mouse = NSEvent.mouseLocation
-    if let hit = panels.first(where: { $0.isVisible && $0.frame.contains(mouse) }) {
-      return hit
-    }
-    return panels.first(where: \.isVisible) ?? panels.first
   }
 
   private static let unifiedKey = "unified"

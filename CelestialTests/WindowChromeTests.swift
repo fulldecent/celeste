@@ -90,7 +90,8 @@ final class WindowChromeTests: XCTestCase {
     XCTAssertTrue(titles?.contains("Unified Window") == true)
     XCTAssertTrue(titles?.contains("One Window per Screen") == true)
     XCTAssertTrue(titles?.contains("Float on Top") == true)
-    XCTAssertTrue(titles?.contains("Enter Full Screen") == true)
+    XCTAssertFalse(titles?.contains("Enter Full Screen") == true)
+    XCTAssertFalse(titles?.contains("Exit Full Screen") == true)
     XCTAssertTrue(titles?.contains("About Celeste") == true)
     XCTAssertTrue(titles?.contains("Quit Celeste") == true)
 
@@ -104,7 +105,10 @@ final class WindowChromeTests: XCTestCase {
     XCTAssertTrue(dockTitles.contains("Float on Top"))
     XCTAssertTrue(dockTitles.contains("About Celeste"))
     XCTAssertFalse(dockTitles.contains("Quit Celeste"))
-    XCTAssertTrue(dock?.items.contains { $0.view is OpacitySliderView } == true)
+    XCTAssertFalse(dockTitles.contains("New Space"))
+    XCTAssertFalse(dockTitles.contains("Enter Full Screen"))
+    XCTAssertFalse(dockTitles.contains("NSMenuItem"))
+    XCTAssertFalse(dock?.items.contains { $0.view != nil } == true)
   }
 
   func testRightClickMenuIncludesQuitAndTheDockMenuDoesNot() {
@@ -140,6 +144,45 @@ final class WindowChromeTests: XCTestCase {
     let windowMenu = NSApp.mainMenu?.item(withTitle: "Window")?.submenu
     XCTAssertNil(windowMenu?.item(withTitle: "Label Size"))
     XCTAssertNil(windowMenu?.item(withTitle: "Background Color"))
+    XCTAssertNil(windowMenu?.item(withTitle: "Enter Full Screen"))
+    XCTAssertEqual(windowMenu?.item(withTitle: "Opacity")?.title, "Opacity")
+  }
+
+  func testASpaceMenuRenamesAndClosesThatSpace() {
+    let delegate = NSApp.delegate as! AppDelegate
+    let picture = DeskPicture(
+      displayUUID: "display",
+      name: "Display",
+      frame: CGRect(x: 0, y: 0, width: 800, height: 500),
+      spaceLabel: "Desktop 2",
+      spaceUUID: "space-2",
+      image: nil,
+      isCurrent: false
+    )
+    let menu = delegate.spaceMenu(for: picture)
+    XCTAssertEqual(menu.items.map(\.title), ["Rename", "Close"])
+    XCTAssertEqual(menu.item(withTitle: "Rename")?.representedObject as? String, "space-2")
+    XCTAssertEqual(menu.item(withTitle: "Close")?.representedObject as? String, "space-2")
+
+    let background = delegate.settingsMenu(includingQuit: true, newSpaceDisplayUUID: "display-a")
+    XCTAssertEqual(background.items.first?.title, "New Space")
+    XCTAssertEqual(background.item(withTitle: "New Space")?.representedObject as? String, "display-a")
+    XCTAssertTrue(background.items.map(\.title).contains("Quit Celeste"))
+    XCTAssertFalse(background.items.map(\.title).contains("Rename"))
+
+    let dock = delegate.applicationDockMenu(NSApp)
+    XCTAssertFalse(dock?.items.map(\.title).contains("New Space") == true)
+    XCTAssertFalse(dock?.items.map(\.title).contains("NSMenuItem") == true)
+  }
+
+  func testAboutPanelDoesNotRepeatTheBuildNumber() {
+    let options = aboutPanelOptions(shortVersion: "1.2.0 (23)", bundleVersion: "23")
+    XCTAssertEqual(options[.applicationVersion] as? String, "1.2.0")
+    XCTAssertEqual(options[.version] as? String, "23")
+
+    let plain = aboutPanelOptions(shortVersion: "1.2.0", bundleVersion: "23")
+    XCTAssertEqual(plain[.applicationVersion] as? String, "1.2.0")
+    XCTAssertEqual(plain[.version] as? String, "23")
   }
 
   func testFloatOnTopMenuTogglesThePreference() {
